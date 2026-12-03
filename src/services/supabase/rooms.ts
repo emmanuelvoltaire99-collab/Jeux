@@ -1,0 +1,174 @@
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { ensureAnonymousSession, getSupabaseClient } from './client'
+import type { RoomMemberRow, RoomRow } from './database.types'
+
+export interface RoomSnapshot {
+  room: RoomRow
+  members: RoomMemberRow[]
+  currentUserId: string
+}
+
+export interface CreateRoomInput {
+  name: string
+  visibility: 'private' | 'public'
+  maxPlayers: number
+  gameIds: string[]
+  nickname: string
+}
+
+export interface PublicRoom {
+  id: string
+  name: string
+  max_players: number
+  member_count: number
+  host_nickname: string
+  created_at: string
+}
+
+async function loadRoom(roomId: string): Promise<RoomSnapshot> {
+  const supabase = getSupabaseClient()
+  const [roomResult, memberResult] = await Promise.all([
+    supabase
+      .from('rooms')
+      .select('id,host_id,name,visibility,status,max_players,created_at,started_at,finished_at')
+      .eq('id', roomId)
+      .single(),
+    supabase
+      .from('room_members')
+      .select('id,room_id,user_id,nickname,avatar_key,status,joined_at,last_seen_at')
+      .eq('room_id', roomId)
+      .eq('status', 'active')
+      .order('joined_at'),
+  ])
+
+  if (roomResult.error) throw roomResult.error
+  if (memberResult.error) throw memberResult.error
+  const { data: userData, error: userError } = await supabase.auth.getUser()
+  if (userError) throw userError
+  if (!userData.user) throw new Error('The active guest session has expired.')
+  return {
+    room: roomResult.data,
+    members: memberResult.data,
+    currentUserId: userData.user.id,
+  }
+}
+
+export async function createRoom(
+  input: CreateRoomInput,
+): Promise<{ snapshot: RoomSnapshot; joinCode: string }> {
+  await ensureAnonymousSession()
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('create_room', {
+    p_name: input.name.trim(),
+    p_visibility: input.visibility,
+    p_max_players: input.maxPlayers,
+    p_game_ids: input.gameIds,
+    p_nickname: input.nickname.trim(),
+    p_avatar_key: 'moon',
+  })
+
+  if (error) throw error
+  const created = data[0]
+  if (!created) throw new Error('Supabase did not return the new room code.')
+
+  return {
+    snapshot: await loadRoom(created.room_id),
+    joinCode: created.join_code,
+  }
+}
+
+export async function joinRoomByCode(
+  code: string,
+  nickname: string,
+): Promise<RoomSnapshot> {
+  await ensureAnonymousSession()
+  const supabase = getSupabaseClient()
+  const { data: roomId, error } = await supabase.rpc('join_room_by_code', {
+    p_code: code.trim().toUpperCase(),
+    p_nickname: nickname.trim(),
+    p_avatar_key: 'moon',
+  })
+
+  if (error) throw error
+  if (!roomId) {
+    throw new Error('Room code is invalid, the room is unavailable, or too many join attempts were made. Try again in a minute.')
+  }
+  return loadRoom(roomId)
+}
+
+export async function joinPublicRoom(
+  roomId: string,
+  nickname: string,
+): Promise<RoomSnapshot> {
+  await ensureAnonymousSession()
+  const supabase = getSupabaseClient()
+  const { data: joinedRoomId, error } = await supabase.rpc('join_public_room', {
+    p_room_id: roomId,
+    p_nickname: nickname.trim(),
+    p_avatar_key: 'moon',
+  })
+
+  if (error) throw error
+  return loadRoom(joinedRoomId)
+}
+export async function listPublicRooms(): Promise<PublicRoom[]> {
+  await ensureAnonymousSession()
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.rpc('list_public_rooms')
+  if (error) throw error
+  return data
+}
+
+export async function leaveRoom(roomId: string): Promise<void> {
+  const supabase = getSupabaseClient()
+  const { error } = await supabase.rpc('leave_room', { p_room_id: roomId })
+  if (error) throw error
+}
+
+export async function startRoom(roomId: string): Promise<string> {
+  const supabase = getSupabaseClient()
+  const { data: roundId, error } = await supabase.rpc('start_room', {
+    p_room_id: roomId,
+  })
+
+  if (error) throw error
+  return roundId
+}
+
+export async function refreshRoom(roomId: string): Promise<RoomSnapshot> {
+  return loadRoom(roomId)
+}
+
+export function subscribeToRoom(
+  roomId: string,
+  onChange: () => void,
+  onError: (message: string) => void,
+): () => void {
+  const supabase = getSupabaseClient()
+  const channel: RealtimeChannel = supabase
+    .channel(`room:${roomId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'room_members',
+        filter: `room_id=eq.${roomId}`,
+      },
+      onChange,
+    )
+    .subscribe((status, error) => {
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        onError(error?.message ?? `Room realtime subscription ${status.toLowerCase()}.`)
+      }
+    })
+
+  return () => {
+    void supabase.removeChannel(channel)
+  }
+}
