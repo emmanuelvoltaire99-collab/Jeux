@@ -12,6 +12,14 @@ import {
   UsersRound,
   X,
 } from 'lucide-react'
+import actionVeriteImage from './assets/games/action-verite.webp'
+import connaisMieuxImage from './assets/games/connais-mieux.webp'
+import devineChansonImage from './assets/games/devine-chanson.webp'
+import devineLeMotImage from './assets/games/devine-le-mot.webp'
+import jeNaiJamaisImage from './assets/games/je-nai-jamais.webp'
+import photoMystereImage from './assets/games/photo-mystere.webp'
+import plusSusceptibleImage from './assets/games/plus-susceptible.webp'
+import roueSurprisesImage from './assets/games/roue-surprises.webp'
 import {
   createRoom,
   joinPublicRoom,
@@ -30,14 +38,14 @@ type ModalType = 'create' | 'join' | null
 type RoomVisibility = 'private' | 'public'
 
 const games = [
-  { id: 'photo-mystery', title: 'Photo Mystère', category: 'Devine', icon: '✦', accent: 'lavender' },
-  { id: 'lucky-wheel', title: 'La Roue', category: 'Surprise', icon: '◉', accent: 'rose' },
-  { id: 'never-have-i-ever', title: 'Je n’ai jamais', category: 'Révèle', icon: '∞', accent: 'gold' },
-  { id: 'word-guess', title: 'Devine le mot', category: 'Équipe', icon: 'Aa', accent: 'lavender' },
-  { id: 'best-friends-quiz', title: 'Qui connaît mieux qui ?', category: 'Connaissance', icon: '?', accent: 'rose' },
-  { id: 'music-quiz', title: 'Devine la chanson', category: 'Musique', icon: '♪', accent: 'gold' },
-  { id: 'most-likely', title: 'Le plus susceptible', category: 'Vote', icon: '◎', accent: 'lavender' },
-  { id: 'truth-or-dare', title: 'Action ou Vérité', category: 'Défi', icon: '↗', accent: 'rose' },
+  { id: 'photo-mystery', title: 'Photo Mystère', category: 'Devine', image: photoMystereImage },
+  { id: 'lucky-wheel', title: 'La Roue', category: 'Surprise', image: roueSurprisesImage },
+  { id: 'never-have-i-ever', title: 'Je n’ai jamais', category: 'Révèle', image: jeNaiJamaisImage },
+  { id: 'word-guess', title: 'Devine le mot', category: 'Équipe', image: devineLeMotImage },
+  { id: 'best-friends-quiz', title: 'Qui connaît mieux qui ?', category: 'Connaissance', image: connaisMieuxImage },
+  { id: 'music-quiz', title: 'Devine la chanson', category: 'Musique', image: devineChansonImage },
+  { id: 'most-likely', title: 'Le plus susceptible', category: 'Vote', image: plusSusceptibleImage },
+  { id: 'truth-or-dare', title: 'Action ou Vérité', category: 'Défi', image: actionVeriteImage },
 ]
 
 function getErrorMessage(error: unknown): string {
@@ -230,8 +238,13 @@ function App() {
     <div className="app-shell">
       <header className="topbar">
         <button className="brand" type="button" aria-label="Accueil PYJAMA PARTY">
-          <span className="brand-mark"><Sparkles size={18} strokeWidth={2.4} /></span>
-          <span>PYJAMA <strong>PARTY</strong></span>
+          <img
+            className="brand-logo"
+            src={theme === 'dark' ? '/logo/logo-white.png' : '/logo/logo-primary.png'}
+            alt=""
+            width="1600"
+            height="560"
+          />
         </button>
         <nav className="top-actions" aria-label="Navigation principale">
           <button className="icon-button" type="button" aria-label={theme === 'light' ? 'Activer le thème sombre' : 'Activer le thème clair'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
@@ -305,7 +318,16 @@ function App() {
           <div className="games-grid">
             {games.map((game) => (
               <article className="game-card" key={game.id}>
-                <div className={`game-illustration ${game.accent}`}><span>{game.icon}</span></div>
+                <div className="game-illustration">
+                  <img
+                    src={game.image}
+                    alt={`Illustration du jeu ${game.title}`}
+                    width="768"
+                    height="768"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
                 <div className="game-meta"><span>{game.category}</span><h3>{game.title}</h3></div>
                 <ChevronRight className="game-arrow" size={18} />
               </article>

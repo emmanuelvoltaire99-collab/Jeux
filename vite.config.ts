@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'pwa-icon.svg'],
+      includeAssets: ['favicon.svg', 'logo/app-icon.png'],
       manifest: {
         name: 'PYJAMA PARTY',
         short_name: 'Pyjama',
@@ -18,9 +18,9 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: '/pwa-icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: '/logo/app-icon.png',
+            sizes: '1024x1024',
+            type: 'image/png',
             purpose: 'any maskable',
           },
         ],

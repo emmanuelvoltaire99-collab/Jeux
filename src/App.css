@@ -1,9 +1,7 @@
 .app-shell { min-height: 100svh; padding-bottom: 32px; }
 .topbar { width: min(1180px, calc(100% - 48px)); height: 84px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
-.brand { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: var(--purple); font-size: 14px; letter-spacing: 0.12em; font-weight: 750; }
-:root[data-theme="dark"] .brand { color: #fff; }
-.brand strong { color: #9d78eb; }
-.brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: white; background: var(--purple); box-shadow: 0 8px 24px rgba(36,27,53,0.16); }
+.brand { display: flex; align-items: center; border: 0; background: transparent; }
+.brand-logo { display: block; width: clamp(150px, 18vw, 205px); height: auto; }
 .top-actions { display: flex; gap: 8px; }
 .icon-button, .profile-button { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--purple); background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(36,27,53,0.04); }
 :root[data-theme="dark"] .icon-button, :root[data-theme="dark"] .profile-button { color: #fff; }
@@ -43,12 +41,9 @@ main { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
 .games-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
 .game-card { min-width: 0; height: 236px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); overflow: hidden; position: relative; box-shadow: 0 10px 30px rgba(36,27,53,0.04); transition: transform 180ms ease, box-shadow 180ms ease; }
 .game-card:hover { transform: translateY(-5px); box-shadow: 0 18px 38px rgba(36,27,53,0.09); }
-.game-illustration { height: 158px; display: grid; place-items: center; position: relative; overflow: hidden; }
-.game-illustration::after { content: ""; position: absolute; width: 120px; height: 120px; border: 1px solid rgba(36,27,53,0.08); border-radius: 50%; right: -35px; bottom: -50px; }
-.game-illustration span { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 24px; color: #fff; background: rgba(36,27,53,0.84); box-shadow: 0 16px 28px rgba(36,27,53,0.14); font-family: Georgia, serif; font-size: 30px; transform: rotate(-4deg); }
-.lavender { background: #ddd1fb; }
-.rose { background: #f6cfdf; }
-.gold { background: #f1dfac; }
+.game-illustration { height: 158px; position: relative; overflow: hidden; background: #faf8fc; }
+.game-illustration img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; transition: transform 280ms ease; }
+.game-card:hover .game-illustration img { transform: scale(1.04); }
 .game-meta { height: 78px; padding: 14px 42px 12px 18px; }
 .game-meta span { color: #9a93a4; font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800; }
 .game-meta h3 { margin: 5px 0 0; color: var(--purple); font-size: 15px; line-height: 1.15; }
@@ -137,8 +132,7 @@ main { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
   .app-shell { padding-bottom:92px; }
   .topbar, main { width:calc(100% - 32px); }
   .topbar { height:70px; }
-  .brand { font-size:12px; }
-  .brand-mark { width:34px; height:34px; }
+  .brand-logo { width:150px; }
   .profile-button { display:none; }
   .hero-section { min-height:510px; display:block; }
   .hero-copy { padding:42px 24px 0; }
@@ -162,7 +156,6 @@ main { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
   .games-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   .game-card { height:198px; }
   .game-illustration { height:128px; }
-  .game-illustration span { width:62px; height:62px; border-radius:20px; }
   .game-meta { height:70px; padding:12px 30px 10px 14px; }
   .game-meta h3 { font-size:13px; }
   .game-arrow { right:10px; }
