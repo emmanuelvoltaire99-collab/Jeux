@@ -1,3 +1,4 @@
+
 export type Json =
   | string
   | number
@@ -13,6 +14,7 @@ export type RoomRow = {
   visibility: 'private' | 'public'
   status: 'waiting' | 'starting' | 'playing' | 'voting' | 'revealing' | 'finished'
   max_players: number
+  game_ids: string[]
   created_at: string
   started_at: string | null
   finished_at: string | null
@@ -29,6 +31,77 @@ export type RoomMemberRow = {
   last_seen_at: string
 }
 
+export type GameSessionRow = {
+  id: string
+  room_id: string
+  status: 'active' | 'finished'
+  created_at: string
+  finished_at: string | null
+}
+
+export type GameSessionGameRow = {
+  id: string
+  session_id: string
+  game_id: string
+  round_count: number
+  status: 'pending' | 'active' | 'completed' | 'skipped'
+  settings: Json
+  selected_by_member_id: string | null
+  started_at: string | null
+  finished_at: string | null
+  created_at: string
+}
+
+export type GameRoundRow = {
+  id: string
+  session_game_id: string
+  round_number: number
+  status: 'ready' | 'active' | 'locked' | 'revealed' | 'skipped'
+  current_player_id: string | null
+  content_id: string | null
+  round_data: Json
+  secret_data: Json
+  started_at: string | null
+  locked_at: string | null
+  revealed_at: string | null
+  finished_at: string | null
+  created_at: string
+}
+
+export type GameContentRow = {
+  id: string
+  game_id: string
+  content_type: string
+  source: 'built_in' | 'custom'
+  language: string
+  difficulty: 'easy' | 'medium' | 'hard' | null
+  room_id: string | null
+  created_by_member_id: string | null
+  payload: Json
+  approval_status: 'pending' | 'approved' | 'rejected'
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export type GameAnswerRow = {
+  id: string
+  round_id: string
+  member_id: string
+  answer_text: string | null
+  answer_data: Json
+  submitted_at: string
+  updated_at: string
+}
+
+export type GameVoteRow = {
+  id: string
+  round_id: string
+  voter_member_id: string
+  target_member_id: string
+  created_at: string
+}
+
 type Table<Row> = {
   Row: Row
   Insert: Partial<Row>
@@ -41,6 +114,12 @@ export interface Database {
     Tables: {
       rooms: Table<RoomRow>
       room_members: Table<RoomMemberRow>
+      game_sessions: Table<GameSessionRow>
+      game_session_games: Table<GameSessionGameRow>
+      game_rounds: Table<GameRoundRow>
+      game_content: Table<GameContentRow>
+      game_answers: Table<GameAnswerRow>
+      game_votes: Table<GameVoteRow>
     }
     Views: Record<string, never>
     Functions: {
@@ -56,11 +135,19 @@ export interface Database {
         Returns: { room_id: string; join_code: string }[]
       }
       join_room_by_code: {
-        Args: { p_code: string; p_nickname: string; p_avatar_key?: string }
+        Args: {
+          p_code: string
+          p_nickname: string
+          p_avatar_key?: string
+        }
         Returns: string | null
       }
       join_public_room: {
-        Args: { p_room_id: string; p_nickname: string; p_avatar_key?: string }
+        Args: {
+          p_room_id: string
+          p_nickname: string
+          p_avatar_key?: string
+        }
         Returns: string
       }
       list_public_rooms: {
@@ -81,6 +168,70 @@ export interface Database {
       start_room: {
         Args: { p_room_id: string }
         Returns: string
+      }
+      configure_session_games: {
+        Args: {
+          p_session_id: string
+          p_game_ids: string[]
+          p_round_count?: number
+        }
+        Returns: GameSessionGameRow[]
+      }
+      select_next_game: {
+        Args: {
+          p_session_id: string
+          p_session_game_id: string
+        }
+        Returns: GameSessionGameRow
+      }
+      start_round: {
+        Args: {
+          p_session_game_id: string
+          p_current_player_id?: string | null
+          p_content_id?: string | null
+          p_round_data?: Json
+          p_secret_data?: Json
+        }
+        Returns: GameRoundRow
+      }
+      submit_answer: {
+        Args: {
+          p_round_id: string
+          p_answer_text?: string | null
+          p_answer_data?: Json
+        }
+        Returns: GameAnswerRow
+      }
+      submit_vote: {
+        Args: {
+          p_round_id: string
+          p_target_member_id: string
+        }
+        Returns: GameVoteRow
+      }
+      lock_round: {
+        Args: { p_round_id: string }
+        Returns: GameRoundRow
+      }
+      reveal_round: {
+        Args: { p_round_id: string }
+        Returns: GameRoundRow
+      }
+      skip_round: {
+        Args: { p_round_id: string }
+        Returns: GameRoundRow
+      }
+      finish_game: {
+        Args: { p_session_game_id: string }
+        Returns: GameSessionGameRow
+      }
+      finish_session: {
+        Args: { p_session_id: string }
+        Returns: GameSessionRow
+      }
+      get_round_results: {
+        Args: { p_round_id: string }
+        Returns: Json
       }
     }
     Enums: Record<string, never>

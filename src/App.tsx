@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Gamepad2,
   Moon,
+  MoonStar,
   Plus,
   Sparkles,
   Sun,
@@ -34,7 +35,7 @@ import {
 } from './services/supabase/rooms'
 import './App.css'
 
-type ModalType = 'create' | 'join' | null
+type ModalType = 'create' | 'join' | 'profile' | null
 type RoomVisibility = 'private' | 'public'
 
 const games = [
@@ -65,7 +66,7 @@ function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [modal, setModal] = useState<ModalType>(null)
   const [roomName, setRoomName] = useState('')
-  const [nickname, setNickname] = useState('')
+  const [nickname, setNickname] = useState(() => window.localStorage.getItem('pyjama-party-nickname') ?? '')
   const [joinCodeInput, setJoinCodeInput] = useState('')
   const [visibility, setVisibility] = useState<RoomVisibility>('private')
   const [maxPlayers, setMaxPlayers] = useState(8)
@@ -197,6 +198,24 @@ function App() {
     }
   }
 
+  function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFormError('')
+    const savedNickname = nickname.trim()
+    if (savedNickname.length < 2) {
+      setFormError('Le pseudo doit contenir au moins 2 caractères.')
+      return
+    }
+
+    try {
+      window.localStorage.setItem('pyjama-party-nickname', savedNickname)
+      setNickname(savedNickname)
+      setModal(null)
+    } catch (error: unknown) {
+      setFormError(getErrorMessage(error))
+    }
+  }
+
   async function handleLeaveRoom() {
     if (!roomSnapshot) return
     setRoomError('')
@@ -250,7 +269,7 @@ function App() {
           <button className="icon-button" type="button" aria-label={theme === 'light' ? 'Activer le thème sombre' : 'Activer le thème clair'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
             {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
           </button>
-          <button className="profile-button" type="button" aria-label="Ouvrir le profil"><UserRound size={18} /></button>
+          <button className="profile-button" type="button" aria-label="Ouvrir le profil" onClick={() => openModal('profile')}><UserRound size={18} /></button>
         </nav>
       </header>
 
@@ -304,7 +323,7 @@ function App() {
           <div className="hero-art" aria-hidden="true">
             <div className="orbit orbit-one" />
             <div className="orbit orbit-two" />
-            <div className="art-card card-main"><div className="art-moon"><Sparkles size={22} /></div><span>SOIRÉE</span><strong>8 jeux</strong></div>
+            <div className="art-card card-main"><div className="art-moon"><MoonStar size={26} /></div><span>SOIRÉE</span><strong>8 jeux</strong></div>
             <div className="art-card card-float"><span>♪</span></div>
             <div className="art-card card-small"><UsersRound size={23} /></div>
           </div>
@@ -378,7 +397,7 @@ function App() {
       <nav className="mobile-nav" aria-label="Navigation mobile">
         <button className="active" type="button"><Gamepad2 size={20} /><span>Accueil</span></button>
         <button type="button" onClick={() => openModal('create')}><Plus size={20} /><span>Créer</span></button>
-        <button type="button"><UserRound size={20} /><span>Profil</span></button>
+        <button type="button" onClick={() => openModal('profile')}><UserRound size={20} /><span>Profil</span></button>
       </nav>
 
       {modal && (
@@ -418,7 +437,7 @@ function App() {
                   {isSubmitting ? 'Création…' : 'Créer la salle'} <ArrowRight size={18} />
                 </button>
               </form>
-            ) : (
+            ) : modal === 'join' ? (
               <form onSubmit={(event) => void handleJoinRoom(event)}>
                 <span className="modal-icon"><UsersRound size={22} /></span>
                 <h2 id="modal-title">{selectedPublicRoom ? `Rejoindre ${selectedPublicRoom.name}` : 'Rejoindre une partie'}</h2>
@@ -431,6 +450,15 @@ function App() {
                 <button className="primary-button modal-submit" type="submit" disabled={isSubmitting}>
                   {isSubmitting ? 'Connexion…' : 'Rejoindre la salle'} <ArrowRight size={18} />
                 </button>
+              </form>
+            ) : (
+              <form onSubmit={handleSaveProfile}>
+                <span className="modal-icon"><UserRound size={22} /></span>
+                <h2 id="modal-title">Ton profil</h2>
+                <p>Choisis le pseudo affiché quand tu rejoins une partie. Il est enregistré sur cet appareil.</p>
+                <label>Ton pseudo<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder="Comment t’appelles-tu ?" /></label>
+                {formError && <p className="form-error" role="alert">{formError}</p>}
+                <button className="primary-button modal-submit" type="submit">Enregistrer <Check size={18} /></button>
               </form>
             )}
           </section>

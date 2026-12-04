@@ -30,7 +30,7 @@ async function loadRoom(roomId: string): Promise<RoomSnapshot> {
   const [roomResult, memberResult] = await Promise.all([
     supabase
       .from('rooms')
-      .select('id,host_id,name,visibility,status,max_players,created_at,started_at,finished_at')
+      .select('id,host_id,name,visibility,status,max_players,game_ids,created_at,started_at,finished_at')
       .eq('id', roomId)
       .single(),
     supabase
@@ -126,15 +126,16 @@ export async function leaveRoom(roomId: string): Promise<void> {
 }
 
 export async function startRoom(roomId: string): Promise<string> {
+  await ensureAnonymousSession()
   const supabase = getSupabaseClient()
-  const { data: roundId, error } = await supabase.rpc('start_room', {
+
+  const { data: sessionId, error } = await supabase.rpc('start_room', {
     p_room_id: roomId,
   })
 
   if (error) throw error
-  return roundId
+  return sessionId
 }
-
 export async function refreshRoom(roomId: string): Promise<RoomSnapshot> {
   return loadRoom(roomId)
 }
