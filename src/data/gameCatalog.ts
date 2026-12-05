@@ -1,0 +1,217 @@
+
+import photoMysteryImage from '../assets/games/photo-mystere.webp'
+import luckyWheelImage from '../assets/games/roue-surprises.webp'
+import neverHaveIEverImage from '../assets/games/je-nai-jamais.webp'
+import wordGuessImage from '../assets/games/devine-le-mot.webp'
+import bestFriendsQuizImage from '../assets/games/connais-mieux.webp'
+import musicQuizImage from '../assets/games/devine-chanson.webp'
+import mostLikelyImage from '../assets/games/plus-susceptible.webp'
+import truthOrDareImage from '../assets/games/action-verite.webp'
+
+export type GameDefinition = {
+  id: string
+  title: string
+  category: string
+  image: string
+  description: string
+  objective: string
+  rules: string[]
+  howToPlay: string[]
+  mechanics: string[]
+  players: string
+}
+
+export const gameCatalog: GameDefinition[] = [
+  {
+    id: 'photo-mystery',
+    title: 'Photo Mystère',
+    category: 'Devine',
+    image: photoMysteryImage,
+    description: 'Une image, plusieurs hypothèses et un mystère à résoudre. Saurez-vous découvrir ce qui se cache derrière la photo ?',
+    objective: 'Identifier correctement le sujet de la photo présentée.',
+    rules: [
+      'Un joueur présente une photo aux autres participants.',
+      'La photo est progressivement dévoilée.',
+      'Le présentateur ne participe pas aux suppositions.',
+      'Chaque participant peut modifier sa proposition avant la clôture.',
+      'La réponse est révélée à la fin de la manche.',
+    ],
+    howToPlay: [
+      'Le présentateur choisit ou importe une photo.',
+      'Les autres joueurs observent la partie visible.',
+      'Ils soumettent leurs propositions.',
+      'Le présentateur peut fournir des indices.',
+      'L’hôte clôture la manche et révèle la photo.',
+    ],
+    mechanics: ['image', 'progressive-reveal', 'private-answers', 'hints'],
+    players: '3 à 16 joueurs',
+  },
+  {
+    id: 'lucky-wheel',
+    title: 'La Roue',
+    category: 'Surprise',
+    image: luckyWheelImage,
+    description: 'Laissez le hasard décider ! Faites tourner la roue et découvrez le défi qui attend le joueur désigné.',
+    objective: 'Participer au défi déterminé par la roue.',
+    rules: [
+      'Un joueur est désigné pour faire tourner la roue.',
+      'Le résultat est déterminé aléatoirement.',
+      'Le joueur réalise le défi ou répond à la question.',
+      'Les catégories peuvent être configurées par l’hôte.',
+      'Un défi peut être passé lorsque les règles l’autorisent.',
+    ],
+    howToPlay: [
+      'L’hôte configure les catégories disponibles.',
+      'Le joueur désigné lance la roue.',
+      'Le résultat apparaît à tous les participants.',
+      'Le défi est affiché.',
+      'Le joueur participe ou passe son tour.',
+    ],
+    mechanics: ['random-wheel', 'challenge-selection', 'pass-option'],
+    players: '2 à 16 joueurs',
+  },
+  {
+    id: 'never-have-i-ever',
+    title: 'Je n’ai jamais',
+    category: 'Révèle',
+    image: neverHaveIEverImage,
+    description: 'Des affirmations inattendues révèlent les expériences et les anecdotes de votre groupe.',
+    objective: 'Partager ses expériences à travers des affirmations.',
+    rules: [
+      'Une affirmation est présentée à tous.',
+      'Chaque joueur répond secrètement.',
+      'Les réponses sont révélées simultanément.',
+      'Chaque joueur ne répond qu’une fois par manche.',
+      'Les affirmations doivent respecter les limites de chacun.',
+    ],
+    howToPlay: [
+      'Une affirmation apparaît sur les téléphones.',
+      'Chaque participant choisit sa réponse.',
+      'Les réponses sont verrouillées.',
+      'L’hôte lance la révélation collective.',
+      'Le groupe découvre les réponses.',
+    ],
+    mechanics: ['prompt', 'private-choice', 'simultaneous-reveal'],
+    players: '2 à 16 joueurs',
+  },
+  {
+    id: 'word-guess',
+    title: 'Devine le mot',
+    category: 'Équipe',
+    image: wordGuessImage,
+    description: 'Faites deviner un mot secret sans le prononcer. Votre imagination et votre sens de la description feront la différence.',
+    objective: 'Faire découvrir le mot secret aux autres participants.',
+    rules: [
+      'Un joueur reçoit un mot secret.',
+      'Il doit le décrire sans le prononcer.',
+      'Il ne peut pas utiliser directement ses dérivés ou sa traduction.',
+      'Les autres joueurs proposent leurs réponses.',
+      'Le rôle de présentateur change au fil des manches.',
+    ],
+    howToPlay: [
+      'Un joueur est désigné présentateur.',
+      'Son téléphone affiche le mot secret.',
+      'Il donne des indices oralement.',
+      'Les autres soumettent leurs propositions.',
+      'La réponse est révélée et le rôle tourne.',
+    ],
+    mechanics: ['secret-word', 'presenter-rotation', 'private-guesses'],
+    players: '2 à 16 joueurs',
+  },
+  {
+    id: 'best-friends-quiz',
+    title: 'Qui connaît mieux qui ?',
+    category: 'Connaissance',
+    image: bestFriendsQuizImage,
+    description: 'Vos amis connaissent-ils vraiment vos goûts, vos habitudes et vos petites manies ? C’est le moment de le découvrir.',
+    objective: 'Deviner les réponses d’un autre participant.',
+    rules: [
+      'Un participant est choisi comme personne ciblée.',
+      'Il répond secrètement à une question.',
+      'Les autres joueurs proposent leur réponse.',
+      'La personne ciblée confirme sa réponse.',
+      'Elle ne participe pas aux suppositions de sa propre manche.',
+    ],
+    howToPlay: [
+      'Le joueur ciblé est désigné.',
+      'Une question apparaît sur les téléphones.',
+      'Le joueur ciblé répond secrètement.',
+      'Les autres joueurs soumettent leurs suppositions.',
+      'Les réponses sont révélées.',
+    ],
+    mechanics: ['target-player', 'private-answer', 'private-guesses', 'reveal'],
+    players: '3 à 16 joueurs',
+  },
+  {
+    id: 'music-quiz',
+    title: 'Devine la chanson',
+    category: 'Musique',
+    image: musicQuizImage,
+    description: 'Quelques secondes de musique suffisent-elles pour reconnaître une chanson ? Testez votre mémoire musicale.',
+    objective: 'Retrouver le titre ou l’artiste d’un extrait musical.',
+    rules: [
+      'Un extrait audio est diffusé à tous.',
+      'Les réponses restent privées.',
+      'Chaque participant propose une réponse.',
+      'La révélation intervient après la clôture.',
+      'Les extraits doivent être utilisés avec les autorisations nécessaires.',
+    ],
+    howToPlay: [
+      'L’hôte lance un extrait audio.',
+      'Les participants écoutent simultanément.',
+      'Ils proposent le titre ou l’artiste.',
+      'L’hôte verrouille les réponses.',
+      'La chanson et son interprète sont révélés.',
+    ],
+    mechanics: ['audio-playback', 'synchronized-audio', 'private-answers', 'reveal'],
+    players: '2 à 16 joueurs',
+  },
+  {
+    id: 'most-likely',
+    title: 'Le plus susceptible',
+    category: 'Vote',
+    image: mostLikelyImage,
+    description: 'Qui serait capable de faire ceci dans votre groupe ? Votez et découvrez ce que vos amis pensent vraiment !',
+    objective: 'Désigner le participant correspondant le mieux à une affirmation.',
+    rules: [
+      'Une affirmation est présentée.',
+      'Chaque joueur vote secrètement pour un autre participant.',
+      'Il est interdit de voter pour soi-même.',
+      'Les votes sont révélés simultanément.',
+      'Les égalités sont conservées.',
+    ],
+    howToPlay: [
+      'Une affirmation apparaît.',
+      'Chaque participant sélectionne un joueur.',
+      'Les votes sont enregistrés secrètement.',
+      'L’hôte clôture le vote.',
+      'Le groupe découvre les résultats.',
+    ],
+    mechanics: ['prompt', 'secret-voting', 'no-self-vote', 'simultaneous-reveal'],
+    players: '3 à 16 joueurs',
+  },
+  {
+    id: 'truth-or-dare',
+    title: 'Action ou Vérité',
+    category: 'Défi',
+    image: truthOrDareImage,
+    description: 'Une question à laquelle répondre ou un défi à relever : choisissez votre camp et préparez-vous à surprendre vos amis.',
+    objective: 'Répondre honnêtement ou réaliser un défi.',
+    rules: [
+      'Un joueur est désigné à chaque manche.',
+      'Il choisit entre Action et Vérité.',
+      'Un contenu correspondant à son choix est proposé.',
+      'Il peut passer selon les règles définies.',
+      'Les défis dangereux, humiliants ou intrusifs sont exclus.',
+    ],
+    howToPlay: [
+      'Un joueur est désigné.',
+      'Il choisit Action ou Vérité.',
+      'Une proposition lui est présentée.',
+      'Il réalise le défi ou répond à la question.',
+      'Le tour passe au joueur suivant.',
+    ],
+    mechanics: ['player-selection', 'choice', 'challenge', 'pass-option'],
+    players: '2 à 16 joueurs',
+  },
+]

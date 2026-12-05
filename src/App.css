@@ -39,14 +39,17 @@ main { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
 :root[data-theme="dark"] .section-heading h2 { color: #fff; }
 .text-button { border: 0; background: transparent; color: var(--secondary); display: flex; align-items: center; gap: 4px; font-weight: 700; }
 .games-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
-.game-card { min-width: 0; height: 236px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); overflow: hidden; position: relative; box-shadow: 0 10px 30px rgba(36,27,53,0.04); transition: transform 180ms ease, box-shadow 180ms ease; }
+.game-card { min-width: 0; height: 310px; padding: 0; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); overflow: hidden; position: relative; text-align: left; color: var(--purple); box-shadow: 0 10px 30px rgba(36,27,53,0.04); transition: transform 180ms ease, box-shadow 180ms ease; }
 .game-card:hover { transform: translateY(-5px); box-shadow: 0 18px 38px rgba(36,27,53,0.09); }
 .game-illustration { height: 158px; position: relative; overflow: hidden; background: #f5eff7; }
 .game-illustration img { display: block; width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; object-position: center; transition: transform 280ms ease; }
 .game-card:hover .game-illustration img { transform: scale(1.04); }
-.game-meta { height: 78px; padding: 14px 42px 12px 18px; }
+.game-meta { height: 152px; padding: 14px 42px 12px 18px; }
 .game-meta span { color: #9a93a4; font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800; }
 .game-meta h3 { margin: 5px 0 0; color: var(--purple); font-size: 15px; line-height: 1.15; }
+.game-meta p { display: -webkit-box; margin: 7px 0 5px; overflow: hidden; color: var(--secondary); font-size: 11px; line-height: 1.45; line-clamp: 3; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.game-meta small { color: #8062af; font-size: 10px; font-weight: 800; }
+.discover-label { position: absolute; right: 14px; bottom: 14px; padding: 5px 8px; border-radius: 999px; color: #8062af; background: #ede6fb; font-size: 9px; font-weight: 800; }
 :root[data-theme="dark"] .game-meta h3 { color: #fff; }
 .game-arrow { position: absolute; right: 16px; bottom: 22px; color: #aaa3b4; }
 .public-empty { min-height: 120px; display:flex; align-items:center; gap:18px; padding:24px; border:1px dashed var(--border); border-radius:22px; background:rgba(255,255,255,0.46); }
@@ -120,6 +123,48 @@ main { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
 .form-error { margin:12px 0 0; color:#b42345; font-size:12px; line-height:1.45; }
 .public-error { border-color:rgba(180,35,69,.3); }
 .modal form > label { margin-top:14px; }
+.modal:has(.game-detail) { width: min(680px, 100%); }
+.game-detail { color: var(--purple); }
+.game-detail-hero { display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 22px; margin: 8px 0 20px; }
+.game-detail-hero img { width: 180px; height: 180px; border-radius: 18px; object-fit: cover; }
+.game-detail-heading h2 { margin: 8px 0 6px; }
+.game-detail-heading p { margin: 0; color: #8062af; font-size: 12px; font-weight: 800; }
+.game-detail-description { font-size: 14px; line-height: 1.65; }
+.game-detail section { margin-top: 16px; }
+.game-detail section h3 { margin: 0 0 8px; color: var(--purple); font-size: 15px; }
+.game-detail section p, .game-detail section li { color: var(--secondary); font-size: 13px; line-height: 1.55; }
+.game-detail ul, .game-detail ol { margin: 0; padding-left: 20px; }
+.game-detail li + li { margin-top: 5px; }
+:root[data-theme="dark"] .game-detail, :root[data-theme="dark"] .game-detail section h3 { color: #fff; }
+
+.round-count-control { display:grid; gap:8px; max-width:220px; margin-top:16px; color:var(--purple); font-size:12px; font-weight:800; text-transform:uppercase; }
+.round-count-control select { height:42px; border:1px solid var(--border); border-radius:12px; padding:0 10px; color:var(--purple); background:var(--cream); }
+.game-play-panel { margin-top:18px; padding:18px; border:1px solid var(--border); border-radius:18px; background:var(--cream); }
+.game-play-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.game-play-heading h3 { margin:6px 0 0; color:var(--purple); font:500 24px/1.1 Georgia,serif; }
+.game-choice-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.round-panel { margin-top:16px; }
+.round-status { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; color:var(--secondary); font-size:12px; }
+.round-status strong { padding:5px 8px; border-radius:999px; color:#8062af; background:#ede6fb; text-transform:uppercase; }
+.answer-control { display:grid; gap:8px; color:var(--purple); font-size:12px; font-weight:800; }
+.answer-control div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+.answer-control input { min-width:0; height:44px; border:1px solid var(--border); border-radius:12px; padding:0 12px; color:var(--purple); background:var(--surface); }
+.answer-control .start-button { min-height:44px; }
+.vote-control { display:grid; gap:8px; color:var(--purple); font-size:12px; font-weight:800; }
+.vote-control div, .round-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.round-actions { margin-top:12px; }
+:root[data-theme="dark"] .round-count-control, :root[data-theme="dark"] .round-count-control select, :root[data-theme="dark"] .game-play-heading h3, :root[data-theme="dark"] .answer-control, :root[data-theme="dark"] .answer-control input, :root[data-theme="dark"] .vote-control { color:#fff; }
+
+.round-prompt { margin:12px 0; padding:16px; border:1px solid var(--border); border-radius:16px; color:var(--purple); background:var(--surface); font:500 20px/1.35 Georgia,serif; }
+.choice-action-list { display:flex; flex-wrap:wrap; gap:8px; }
+.revealed-results { margin-top:14px; padding:14px; border:1px solid var(--border); border-radius:16px; background:var(--surface); }
+.revealed-results pre { max-height:240px; overflow:auto; margin:10px 0 0; white-space:pre-wrap; color:var(--secondary); font-size:11px; }
+.service-warning, .role-note { margin:12px 0; padding:12px 14px; border:1px solid var(--border); border-radius:14px; color:var(--secondary); background:var(--surface); font-size:12px; line-height:1.45; }
+.presenter-secret { display:grid; gap:5px; margin:12px 0; padding:18px; border-radius:16px; color:white; background:var(--purple); text-align:center; }
+.presenter-secret span { font-size:10px; text-transform:uppercase; letter-spacing:.12em; }
+.presenter-secret strong { font:500 28px Georgia,serif; }
+:root[data-theme="dark"] .round-prompt { color:#fff; }
+
 @media (max-width:900px) {
   .hero-section { grid-template-columns:1fr .72fr; }
   .hero-copy { padding-left:42px; }
@@ -154,9 +199,9 @@ main { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
   .section-heading h2 { font-size:28px; }
   .text-button { font-size:12px; }
   .games-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-  .game-card { height:198px; }
+  .game-card { height:260px; }
   .game-illustration { height:128px; }
-  .game-meta { height:70px; padding:12px 30px 10px 14px; }
+  .game-meta { height:132px; padding:12px 30px 10px 14px; }
   .game-meta h3 { font-size:13px; }
   .game-arrow { right:10px; }
   .public-empty { align-items:flex-start; }
@@ -169,6 +214,13 @@ main { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
   .public-room-card { gap:10px; padding:12px; }
   .public-room-info h3 { font-size:13px; }
   .public-room-info p { font-size:10px; }
+  .game-detail-hero { grid-template-columns:112px 1fr; gap:14px; }
+  .game-detail-hero img { width:112px; height:112px; }
+  .game-detail-heading h2 { font-size:23px; }
+  .game-play-heading { flex-direction:column; }
+  .game-play-heading h3 { font-size:21px; }
+  .answer-control div { grid-template-columns:1fr; }
+  .answer-control .start-button { width:100%; }
   .join-public-button { padding:0 10px; font-size:11px; }
   .mobile-nav { position:fixed; z-index:10; left:12px; right:12px; bottom:12px; height:68px; display:grid; grid-template-columns:repeat(3,1fr); align-items:center; border:1px solid var(--border); border-radius:22px; background:rgba(255,255,255,.92); backdrop-filter:blur(16px); box-shadow:0 16px 44px rgba(36,27,53,.14); }
   :root[data-theme="dark"] .mobile-nav { background:rgba(36,29,50,.94); }

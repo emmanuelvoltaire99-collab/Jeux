@@ -13,14 +13,6 @@ import {
   UsersRound,
   X,
 } from 'lucide-react'
-import actionVeriteImage from './assets/games/action-verite.webp'
-import connaisMieuxImage from './assets/games/connais-mieux.webp'
-import devineChansonImage from './assets/games/devine-chanson.webp'
-import devineLeMotImage from './assets/games/devine-le-mot.webp'
-import jeNaiJamaisImage from './assets/games/je-nai-jamais.webp'
-import photoMystereImage from './assets/games/photo-mystere.webp'
-import plusSusceptibleImage from './assets/games/plus-susceptible.webp'
-import roueSurprisesImage from './assets/games/roue-surprises.webp'
 import {
   createRoom,
   joinPublicRoom,
@@ -33,21 +25,27 @@ import {
   type PublicRoom,
   type RoomSnapshot,
 } from './services/supabase/rooms'
+import { gameCatalog, type GameDefinition } from './data/gameCatalog'
+import {
+  configureSessionGames,
+  finishGame,
+  finishSession,
+  loadGameSnapshot,
+  lockRound,
+  revealRound,
+  selectNextGame,
+  skipRound,
+  startRound,
+  submitAnswer,
+  submitVote,
+  getRoundResults,
+  type GameSnapshot,
+} from './services/supabase/games'
+import { getPrompt } from './data/gameContent'
 import './App.css'
 
-type ModalType = 'create' | 'join' | 'profile' | null
+type ModalType = 'create' | 'join' | 'profile' | 'game' | null
 type RoomVisibility = 'private' | 'public'
-
-const games = [
-  { id: 'photo-mystery', title: 'Photo Mystère', category: 'Devine', image: photoMystereImage },
-  { id: 'lucky-wheel', title: 'La Roue', category: 'Surprise', image: roueSurprisesImage },
-  { id: 'never-have-i-ever', title: 'Je n’ai jamais', category: 'Révèle', image: jeNaiJamaisImage },
-  { id: 'word-guess', title: 'Devine le mot', category: 'Équipe', image: devineLeMotImage },
-  { id: 'best-friends-quiz', title: 'Qui connaît mieux qui ?', category: 'Connaissance', image: connaisMieuxImage },
-  { id: 'music-quiz', title: 'Devine la chanson', category: 'Musique', image: devineChansonImage },
-  { id: 'most-likely', title: 'Le plus susceptible', category: 'Vote', image: plusSusceptibleImage },
-  { id: 'truth-or-dare', title: 'Action ou Vérité', category: 'Défi', image: actionVeriteImage },
-]
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
@@ -84,6 +82,13 @@ function App() {
   const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([])
   const [publicRoomsError, setPublicRoomsError] = useState('')
   const [isStartingRoom, setIsStartingRoom] = useState(false)
+  const [selectedGame, setSelectedGame] = useState<GameDefinition | null>(null)
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  const [gameSnapshot, setGameSnapshot] = useState<GameSnapshot | null>(null)
+  const [roundCount, setRoundCount] = useState(3)
+  const [answerText, setAnswerText] = useState('')
+  const [isGameAction, setIsGameAction] = useState(false)
+  const [revealedResults, setRevealedResults] = useState<Record<string, unknown> | null>(null)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -108,6 +113,51 @@ function App() {
   }, [])
 
   const activeRoomId = roomSnapshot?.room.id
+  const activeGame = gameSnapshot?.games.find((game) => game.status === 'active') ?? null
+  const activeRound = activeGame
+    ? gameSnapshot?.rounds.find((round) => round.session_game_id === activeGame.id && ['ready', 'active', 'locked', 'revealed'].includes(round.status)) ?? null
+    : null
+  const currentMember = roomSnapshot?.members.find((member) => member.user_id === roomSnapshot.currentUserId) ?? null
+
+  useEffect(() => {
+    if (!sessionId) {
+      setGameSnapshot(null)
+      return
+    }
+
+    let active = true
+    void loadGameSnapshot(sessionId)
+      .then((snapshot) => {
+        if (active) setGameSnapshot(snapshot)
+      })
+      .catch((error: unknown) => {
+        if (active) setRoomError(getErrorMessage(error))
+      })
+
+    return () => {
+      active = false
+    }
+  }, [sessionId])
+
+  useEffect(() => {
+    if (!activeRound || activeRound.status !== 'revealed') {
+      setRevealedResults(null)
+      return
+    }
+
+    let active = true
+    void getRoundResults(activeRound.id)
+      .then((results) => {
+        if (active) setRevealedResults(results as Record<string, unknown>)
+      })
+      .catch((error: unknown) => {
+        if (active) setRoomError(getErrorMessage(error))
+      })
+
+    return () => {
+      active = false
+    }
+  }, [activeRound?.id, activeRound?.status])
 
   useEffect(() => {
     if (!activeRoomId) return
@@ -138,7 +188,15 @@ function App() {
   function openModal(nextModal: ModalType) {
     setFormError('')
     setSelectedPublicRoom(null)
+    if (nextModal !== 'game') setSelectedGame(null)
     setModal(nextModal)
+  }
+
+  function openGameDetails(game: GameDefinition) {
+    setSelectedGame(game)
+    setFormError('')
+    setSelectedPublicRoom(null)
+    setModal('game')
   }
 
   function toggleGame(gameId: string) {
@@ -221,6 +279,8 @@ function App() {
     setRoomError('')
     try {
       await leaveRoom(roomSnapshot.room.id)
+      setSessionId(null)
+      setGameSnapshot(null)
       setRoomSnapshot(null)
       setJoinCode(null)
       setPublicRooms(await listPublicRooms())
@@ -234,12 +294,45 @@ function App() {
     setRoomError('')
     setIsStartingRoom(true)
     try {
-      await startRoom(roomSnapshot.room.id)
+      const startedSessionId = await startRoom(roomSnapshot.room.id)
+      await configureSessionGames(startedSessionId, roomSnapshot.room.game_ids, roundCount)
+      setSessionId(startedSessionId)
+      setGameSnapshot(await loadGameSnapshot(startedSessionId))
       setRoomSnapshot(await refreshRoom(roomSnapshot.room.id))
     } catch (error: unknown) {
       setRoomError(getErrorMessage(error))
     } finally {
       setIsStartingRoom(false)
+    }
+  }
+
+  async function handleStartGameRound(sessionGameId: string, gameId: string) {
+    if (!roomSnapshot) return
+    const existingRounds = gameSnapshot?.rounds.filter((round) => round.session_game_id === sessionGameId).length ?? 0
+    const roundNumber = existingRounds + 1
+    const prompt = getPrompt(gameId, roundNumber)
+    const usesRotation = ['photo-mystery', 'word-guess', 'best-friends-quiz', 'truth-or-dare'].includes(gameId)
+    const currentPlayerId = usesRotation
+      ? roomSnapshot.members[existingRounds % roomSnapshot.members.length]?.id ?? null
+      : null
+
+    await runGameAction(() => startRound(sessionGameId, {
+      currentPlayerId,
+      roundData: { prompt: prompt.text, category: prompt.category ?? null, difficulty: prompt.difficulty ?? null },
+      secretData: gameId === 'word-guess' ? { word: prompt.text } : {},
+    }))
+  }
+
+  async function runGameAction(action: () => Promise<unknown>) {
+    setRoomError('')
+    setIsGameAction(true)
+    try {
+      await action()
+      if (sessionId) setGameSnapshot(await loadGameSnapshot(sessionId))
+    } catch (error: unknown) {
+      setRoomError(getErrorMessage(error))
+    } finally {
+      setIsGameAction(false)
     }
   }
 
@@ -297,7 +390,128 @@ function App() {
                 <button className="copy-button" type="button" onClick={() => void copyJoinCode()}><Check size={16} /> Copier</button>
               </div>
             )}
+            {roomSnapshot.room.host_id === roomSnapshot.currentUserId && roomSnapshot.room.status === 'waiting' && (
+              <label className="round-count-control">Manches par jeu
+                <select value={roundCount} onChange={(event) => setRoundCount(Number(event.target.value))}>
+                  {[1, 2, 3, 4, 5].map((count) => <option key={count} value={count}>{count} manche{count > 1 ? 's' : ''}</option>)}
+                </select>
+              </label>
+            )}
             {roomError && <p className="room-message" role="status">{roomError}</p>}
+            {gameSnapshot && gameSnapshot.session.status === 'active' && (
+              <div className="game-play-panel">
+                <div className="game-play-heading">
+                  <div>
+                    <span className="section-kicker">PARTIE EN COURS</span>
+                    <h3>{activeGame ? gameCatalog.find((game) => game.id === activeGame.game_id)?.title ?? activeGame.game_id : 'Choisis le prochain jeu'}</h3>
+                  </div>
+                  {roomSnapshot.room.host_id === roomSnapshot.currentUserId && activeGame && (
+                    <button className="leave-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => finishSession(gameSnapshot.session.id))}>Terminer la session</button>
+                  )}
+                </div>
+
+                {!activeGame && roomSnapshot.room.host_id === roomSnapshot.currentUserId && (
+                  <div className="game-choice-list">
+                    {gameSnapshot.games.filter((game) => game.status === 'pending').map((game) => (
+                      <button
+                        className="join-public-button"
+                        type="button"
+                        key={game.id}
+                        disabled={isGameAction}
+                        onClick={() => void runGameAction(() => selectNextGame(gameSnapshot.session.id, game.id))}
+                      >
+                        {gameCatalog.find((catalogGame) => catalogGame.id === game.game_id)?.title ?? game.game_id}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {activeGame && (!activeRound || activeRound.status === 'revealed') && roomSnapshot.room.host_id === roomSnapshot.currentUserId && ['lucky-wheel', 'music-quiz'].includes(activeGame.game_id) && (
+                  <div className="service-warning">
+                    Mécanique serveur à compléter : tirage aléatoire sécurisé pour la roue ou extrait audio licencié pour cette manche.
+                  </div>
+                )}
+                {activeGame && (!activeRound || activeRound.status === 'revealed') && roomSnapshot.room.host_id === roomSnapshot.currentUserId && !['lucky-wheel', 'music-quiz'].includes(activeGame.game_id) && (
+                  <button className="start-button" type="button" disabled={isGameAction} onClick={() => void handleStartGameRound(activeGame.id, activeGame.game_id)}>
+                    Démarrer la manche {activeGame.round_count > 0 ? Math.min(gameSnapshot.rounds.filter((round) => round.session_game_id === activeGame.id).length + 1, activeGame.round_count) : 1}
+                  </button>
+                )}
+
+                {activeRound && (
+                  <div className="round-panel">
+                    <div className="round-status"><span>Manche {activeRound.round_number}</span><strong>{activeRound.status}</strong></div>
+                    {typeof activeRound.round_data === 'object' && activeRound.round_data !== null && 'prompt' in activeRound.round_data && (
+                      <div className="round-prompt">
+                        <span>{String(activeRound.round_data.prompt)}</span>
+                      </div>
+                    )}
+                    {activeRound.status === 'active' && activeGame?.game_id === 'never-have-i-ever' && (
+                      <div className="choice-action-list">
+                        <button className="leave-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => submitAnswer(activeRound.id, null, { choice: 'done' }))}>Je l’ai déjà fait</button>
+                        <button className="leave-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => submitAnswer(activeRound.id, null, { choice: 'never' }))}>Je ne l’ai jamais fait</button>
+                      </div>
+                    )}
+                    {activeRound.status === 'active' && activeGame?.game_id === 'truth-or-dare' && (
+                      <div className="choice-action-list">
+                        <button className="leave-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => submitAnswer(activeRound.id, null, { choice: 'truth', completed: true }))}>Vérité</button>
+                        <button className="leave-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => submitAnswer(activeRound.id, null, { choice: 'dare', completed: true }))}>Action</button>
+                        <button className="leave-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => submitAnswer(activeRound.id, null, { choice: 'pass', passed: true }))}>Passer</button>
+                      </div>
+                    )}
+                    {activeRound.status === 'active' && activeGame?.game_id !== 'most-likely' && activeGame?.game_id !== 'never-have-i-ever' && activeGame?.game_id !== 'truth-or-dare' && (
+                      <label className="answer-control">Ta réponse
+                        <div>
+                          <input value={answerText} onChange={(event) => setAnswerText(event.target.value)} maxLength={120} placeholder="Écris ta réponse" />
+                          <button className="start-button" type="button" disabled={isGameAction || !answerText.trim()} onClick={() => void runGameAction(async () => { await submitAnswer(activeRound.id, answerText.trim()); setAnswerText('') })}>Envoyer</button>
+                        </div>
+                      </label>
+                    )}
+                    {activeRound.status === 'active' && activeGame?.game_id === 'most-likely' && currentMember && (
+                      <div className="vote-control">
+                        <span>Vote pour un autre joueur</span>
+                        <div>
+                          {roomSnapshot.members.filter((member) => member.id !== currentMember.id).map((member) => (
+                            <button className="leave-button" type="button" key={member.id} disabled={isGameAction} onClick={() => void runGameAction(() => submitVote(activeRound.id, member.id))}>{member.nickname}</button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {activeGame?.game_id === 'word-guess' && activeRound.status === 'active' && currentMember?.id === activeRound.current_player_id && typeof activeRound.secret_data === 'object' && activeRound.secret_data !== null && 'word' in activeRound.secret_data && (
+                      <div className="presenter-secret"><span>Mot secret</span><strong>{String(activeRound.secret_data.word)}</strong></div>
+                    )}
+                    {activeGame?.game_id === 'best-friends-quiz' && activeRound.status === 'active' && currentMember?.id === activeRound.current_player_id && (
+                      <div className="role-note">Tu es la personne ciblée. Réponds secrètement : les autres devineront ta réponse.</div>
+                    )}
+                    {activeGame?.game_id === 'photo-mystery' && activeRound.status === 'active' && currentMember?.id === activeRound.current_player_id && (
+                      <div className="service-warning">Import Storage non configuré : choisis d’abord une photo par l’interface hôte avant d’activer la révélation progressive.</div>
+                    )}
+                    {activeRound.status === 'revealed' && revealedResults && (
+                      <div className="revealed-results" role="status">
+                        <span className="section-kicker">RÉSULTATS RÉVÉLÉS</span>
+                        <pre>{JSON.stringify(revealedResults, null, 2)}</pre>
+                      </div>
+                    )}
+                    {activeGame && activeRound.status === 'revealed' && roomSnapshot.room.host_id === roomSnapshot.currentUserId && gameSnapshot.rounds.filter((round) => round.session_game_id === activeGame.id).length === activeGame.round_count && (
+                      <button className="start-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => finishGame(activeGame.id))}>Terminer le jeu</button>
+                    )}
+                    {activeGame && activeRound.status === 'revealed' && roomSnapshot.room.host_id === roomSnapshot.currentUserId && gameSnapshot.rounds.filter((round) => round.session_game_id === activeGame.id).length < activeGame.round_count && (
+                      <button className="start-button" type="button" disabled={isGameAction} onClick={() => void handleStartGameRound(activeGame.id, activeGame.game_id)}>Démarrer la manche suivante</button>
+                    )}
+                    {roomSnapshot.room.host_id === roomSnapshot.currentUserId && (
+                      <div className="round-actions">
+                        {activeRound.status === 'active' && <button className="leave-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => lockRound(activeRound.id))}>Verrouiller</button>}
+                        {activeRound.status === 'locked' && <button className="start-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => revealRound(activeRound.id))}>Révéler</button>}
+                        {['ready', 'active', 'locked'].includes(activeRound.status) && <button className="leave-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => skipRound(activeRound.id))}>Passer</button>}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeGame && activeGame.status === 'active' && !activeRound && gameSnapshot.rounds.filter((round) => round.session_game_id === activeGame.id).length === activeGame.round_count && roomSnapshot.room.host_id === roomSnapshot.currentUserId && (
+                  <button className="start-button" type="button" disabled={isGameAction} onClick={() => void runGameAction(() => finishGame(activeGame.id))}>Terminer le jeu</button>
+                )}
+              </div>
+            )}
             <div className="members-list" aria-label="Joueurs dans la salle">
               {roomSnapshot.members.map((member) => (
                 <div className="member-chip" key={member.id}>
@@ -335,8 +549,8 @@ function App() {
             <button className="text-button" type="button">Tous les jeux <ChevronRight size={17} /></button>
           </div>
           <div className="games-grid">
-            {games.map((game) => (
-              <article className="game-card" key={game.id}>
+            {gameCatalog.map((game) => (
+              <button className="game-card" key={game.id} type="button" onClick={() => openGameDetails(game)} aria-label={`Découvrir ${game.title}`}>
                 <div className="game-illustration">
                   <img
                     src={game.image}
@@ -347,9 +561,15 @@ function App() {
                     decoding="async"
                   />
                 </div>
-                <div className="game-meta"><span>{game.category}</span><h3>{game.title}</h3></div>
+                <div className="game-meta">
+                  <span>{game.category}</span>
+                  <h3>{game.title}</h3>
+                  <p>{game.description}</p>
+                  <small>{game.players}</small>
+                </div>
                 <ChevronRight className="game-arrow" size={18} />
-              </article>
+                <span className="discover-label">Découvrir</span>
+              </button>
             ))}
           </div>
         </section>
@@ -424,7 +644,7 @@ function App() {
                 <fieldset className="games-fieldset">
                   <legend>Mini-jeux ({selectedGameIds.length} sélectionnés)</legend>
                   <div className="game-options">
-                    {games.map((game) => (
+                    {gameCatalog.map((game) => (
                       <label className="game-option" key={game.id}>
                         <input type="checkbox" checked={selectedGameIds.includes(game.id)} onChange={() => toggleGame(game.id)} />
                         <span>{game.title}</span>
@@ -437,6 +657,30 @@ function App() {
                   {isSubmitting ? 'Création…' : 'Créer la salle'} <ArrowRight size={18} />
                 </button>
               </form>
+            ) : modal === 'game' && selectedGame ? (
+              <article className="game-detail">
+                <div className="game-detail-hero">
+                  <img src={selectedGame.image} alt="" width="768" height="768" />
+                  <div className="game-detail-heading">
+                    <span className="section-kicker">{selectedGame.category}</span>
+                    <h2 id="modal-title">{selectedGame.title}</h2>
+                    <p>{selectedGame.players}</p>
+                  </div>
+                </div>
+                <p className="game-detail-description">{selectedGame.description}</p>
+                <section>
+                  <h3>Objectif</h3>
+                  <p>{selectedGame.objective}</p>
+                </section>
+                <section>
+                  <h3>Règles</h3>
+                  <ul>{selectedGame.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+                </section>
+                <section>
+                  <h3>Comment jouer</h3>
+                  <ol>{selectedGame.howToPlay.map((step) => <li key={step}>{step}</li>)}</ol>
+                </section>
+              </article>
             ) : modal === 'join' ? (
               <form onSubmit={(event) => void handleJoinRoom(event)}>
                 <span className="modal-icon"><UsersRound size={22} /></span>
