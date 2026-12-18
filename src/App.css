@@ -86,6 +86,7 @@ main { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
 :root[data-theme="dark"] .leave-button, :root[data-theme="dark"] .copy-button, :root[data-theme="dark"] .join-public-button { color:#fff; }
 .room-code { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:20px 0; padding:16px 18px; border:1px solid var(--border); border-radius:18px; background:var(--cream); }
 .room-code div { display:grid; gap:4px; }
+.room-code .room-code-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .room-code span { color:var(--secondary); font-size:10px; font-weight:800; letter-spacing:.13em; }
 .room-code strong { color:var(--purple); font-size:24px; letter-spacing:.2em; }
 :root[data-theme="dark"] .room-code strong { color:#fff; }

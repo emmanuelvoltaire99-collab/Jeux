@@ -45,6 +45,7 @@ import {
   type GameSnapshot,
 } from './services/supabase/games'
 import { getRoundContent } from './data/gameContent'
+import { getInviteLink, getJoinCodeProblem, normalizeJoinCode, takeInviteCode } from './joinCode'
 import { Lobby } from './components/Lobby'
 import { GameRoom } from './components/GameRoom'
 import './App.css'
@@ -87,12 +88,14 @@ function saveRoom(room: SavedRoom | null) {
   }
 }
 
+const inviteCode = takeInviteCode()
+
 function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
-  const [modal, setModal] = useState<ModalType>(null)
+  const [modal, setModal] = useState<ModalType>(inviteCode ? 'join' : null)
   const [roomName, setRoomName] = useState('')
   const [nickname, setNickname] = useState(() => window.localStorage.getItem('pyjama-party-nickname') ?? '')
-  const [joinCodeInput, setJoinCodeInput] = useState('')
+  const [joinCodeInput, setJoinCodeInput] = useState(inviteCode)
   const [visibility, setVisibility] = useState<RoomVisibility>('private')
   const [maxPlayers, setMaxPlayers] = useState(8)
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([
@@ -140,6 +143,9 @@ function App() {
 
   const activeRoomId = roomSnapshot?.room.id
 
+  // Évite qu'une restauration lente remplace une salle rejointe entre-temps.
+  const hasEnteredRoom = useRef(false)
+
   // Restaure la salle après un rechargement de la page.
   useEffect(() => {
     const saved = readSavedRoom()
@@ -151,7 +157,7 @@ function App() {
         const restoredSessionId = restored && restored.room.status !== 'waiting'
           ? await getActiveSessionId(restored.room.id)
           : null
-        if (!active) return
+        if (!active || hasEnteredRoom.current) return
         if (!restored || restored.room.status === 'finished') {
           saveRoom(null)
           return
@@ -229,6 +235,10 @@ function App() {
   }, [modal, isSubmitting])
 
   function enterRoom(snapshot: RoomSnapshot, code: string | null) {
+    hasEnteredRoom.current = true
+    // Un lien d'invitation peut faire changer de salle : on libère la place dans l'ancienne.
+    const previousRoomId = roomSnapshot?.room.id ?? readSavedRoom()?.roomId
+    if (previousRoomId && previousRoomId !== snapshot.room.id) void leaveRoom(previousRoomId).catch(() => undefined)
     loadSequence.current += 1
     setGameSnapshot(null)
     setSessionId(null)
@@ -292,12 +302,17 @@ function App() {
   async function handleJoinRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError('')
+    const problem = selectedPublicRoom ? '' : getJoinCodeProblem(joinCodeInput)
+    if (problem) {
+      setFormError(problem)
+      return
+    }
     setIsSubmitting(true)
     try {
       const joined = selectedPublicRoom
         ? await joinPublicRoom(selectedPublicRoom.id, nickname)
         : await joinRoomByCode(joinCodeInput, nickname)
-      enterRoom(joined, selectedPublicRoom ? null : joinCodeInput.trim().toUpperCase())
+      enterRoom(joined, selectedPublicRoom ? null : joinCodeInput)
       void listPublicRooms().then(setPublicRooms).catch((error: unknown) => setPublicRoomsError(getErrorMessage(error)))
     } catch (error: unknown) {
       setFormError(getErrorMessage(error))
@@ -392,13 +407,12 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  async function copyJoinCode() {
-    if (!joinCode) return
+  async function copyToClipboard(text: string, confirmation: string) {
     try {
-      await navigator.clipboard.writeText(joinCode)
-      setRoomError('Code copié dans le presse-papiers.')
+      await navigator.clipboard.writeText(text)
+      setRoomError(confirmation)
     } catch {
-      setRoomError('Impossible de copier le code. Sélectionne-le pour le copier manuellement.')
+      setRoomError('Copie impossible. Sélectionne le code pour le copier manuellement.')
     }
   }
 
@@ -433,7 +447,8 @@ function App() {
             onRoundCountChange={setRoundCount}
             onStart={() => void handleStartRoom()}
             onLeave={() => void handleLeaveRoom()}
-            onCopyCode={() => void copyJoinCode()}
+            onCopyCode={() => joinCode && void copyToClipboard(joinCode, 'Code copié dans le presse-papiers.')}
+            onCopyLink={() => joinCode && void copyToClipboard(getInviteLink(joinCode), 'Lien d’invitation copié dans le presse-papiers.')}
           />
         )}
 
@@ -625,7 +640,7 @@ function App() {
                 <h2 id="modal-title">{selectedPublicRoom ? `Rejoindre ${selectedPublicRoom.name}` : 'Rejoindre une partie'}</h2>
                 <p>{selectedPublicRoom ? 'Choisis ton pseudo pour entrer dans la salle.' : 'Saisis le code partagé par l’organisateur.'}</p>
                 {!selectedPublicRoom && (
-                  <label>Code de salle<input className="code-input" value={joinCodeInput} onChange={(event) => setJoinCodeInput(event.target.value.toUpperCase())} minLength={6} maxLength={6} required placeholder="AB2C3D" autoComplete="off" /></label>
+                  <label>Code de salle<input className="code-input" value={joinCodeInput} onChange={(event) => setJoinCodeInput(normalizeJoinCode(event.target.value))} required placeholder="AB2C3D" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} /></label>
                 )}
                 <label>Ton pseudo<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder="Comment t’appelles-tu ?" /></label>
                 {formError && <p className="form-error" role="alert">{formError}</p>}

@@ -1,4 +1,4 @@
-import { Check, UserRound } from 'lucide-react'
+import { Check, Link2, UserRound } from 'lucide-react'
 import type { RoomSnapshot } from '../services/supabase/rooms'
 import { gameCatalog } from '../data/gameCatalog'
 
@@ -12,6 +12,7 @@ type LobbyProps = {
   onStart: () => void
   onLeave: () => void
   onCopyCode: () => void
+  onCopyLink: () => void
 }
 
 export function Lobby(props: LobbyProps) {
@@ -38,7 +39,10 @@ export function Lobby(props: LobbyProps) {
       {props.joinCode && (
         <div className="room-code">
           <div><span>CODE D’INVITATION</span><strong>{props.joinCode}</strong></div>
-          <button className="copy-button" type="button" onClick={props.onCopyCode}><Check size={16} /> Copier</button>
+          <div className="room-code-actions">
+            <button className="copy-button" type="button" onClick={props.onCopyCode}><Check size={16} /> Copier le code</button>
+            <button className="copy-button" type="button" onClick={props.onCopyLink}><Link2 size={16} /> Copier le lien</button>
+          </div>
         </div>
       )}
 
