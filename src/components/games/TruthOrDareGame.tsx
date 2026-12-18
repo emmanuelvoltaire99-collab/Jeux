@@ -1,35 +1,42 @@
-import { readText, type GameProps } from './gameProps'
+import { truthOrDareChoices, getLabel } from '../../data/gameOptions'
+import { drawTruthOrDare, runRoundAction } from '../../services/supabase/games'
+import { readField, readNumber, readText, type GameProps } from './gameProps'
 
-const choices = [
-  { id: 'truth', label: 'Vérité' },
-  { id: 'dare', label: 'Action' },
-  { id: 'pass', label: 'Passer' },
-]
+export function TruthOrDareGame({ round, currentPlayer, isCurrentPlayer, isAction, onAction }: GameProps) {
+  const playerName = currentPlayer?.nickname ?? 'Le joueur désigné'
+  const choice = readText(round.round_data, 'choice')
+  const text = readText(round.round_data, 'text')
+  const replacementsLeft = readNumber(round.round_data, 'replacements_left')
+  const pass = () => onAction(() => runRoundAction('pass_challenge', round.id))
 
-export function TruthOrDareGame({ round, currentPlayer, isCurrentPlayer, myAnswer, isAction, onAnswer }: GameProps) {
-  if (!isCurrentPlayer) {
-    return <p className="role-note">{currentPlayer?.nickname ?? 'Le joueur désigné'} choisit entre Action et Vérité.</p>
+  if (readField(round.round_data, 'passed')) {
+    return <p className="role-note" role="status">{isCurrentPlayer ? 'Tu passes ton tour. Aucun souci !' : `${playerName} passe son tour.`}</p>
   }
 
-  const selected = readText(myAnswer?.answer_data, 'choice')
-  const prompt = selected ? readText(round.round_data, selected) : null
-
-  if (selected) {
-    return prompt
-      ? <h3 className="round-prompt">{prompt}</h3>
-      : <p className="role-note" role="status">Tu passes ton tour.</p>
+  if (!choice) {
+    if (!isCurrentPlayer) return <p className="role-note">{playerName} choisit entre Action et Vérité.</p>
+    return (
+      <>
+        <p className="role-note">C’est ton tour : fais ton choix.</p>
+        <div className="choice-action-list">
+          <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => drawTruthOrDare(round.id, 'truth'))}>Vérité</button>
+          <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => drawTruthOrDare(round.id, 'dare'))}>Action</button>
+          <button className="leave-button" type="button" disabled={isAction} onClick={pass}>Passer</button>
+        </div>
+      </>
+    )
   }
 
   return (
     <>
-      <p className="role-note">C’est ton tour : fais ton choix.</p>
-      <div className="choice-action-list">
-        {choices.map((choice) => (
-          <button className="leave-button" type="button" key={choice.id} disabled={isAction || round.status !== 'active'} onClick={() => onAnswer(null, { choice: choice.id })}>
-            {choice.label}
-          </button>
-        ))}
-      </div>
+      <p className="role-note">{isCurrentPlayer ? 'Tu as choisi' : `${playerName} a choisi`} : <strong>{getLabel(truthOrDareChoices, choice)}</strong></p>
+      <h3 className="round-prompt" role="status">{text}</h3>
+      {isCurrentPlayer && (
+        <div className="choice-action-list">
+          <button className="leave-button" type="button" disabled={isAction || replacementsLeft < 1} onClick={() => onAction(() => drawTruthOrDare(round.id, choice === 'truth' ? 'truth' : 'dare'))}>Remplacer ({replacementsLeft})</button>
+          <button className="leave-button" type="button" disabled={isAction} onClick={pass}>Passer</button>
+        </div>
+      )}
     </>
   )
 }

@@ -21,30 +21,18 @@ import {
   listPublicRooms,
   refreshRoom,
   restoreRoom,
-  startRoom,
   subscribeToRoom,
   type PublicRoom,
   type RoomSnapshot,
 } from './services/supabase/rooms'
 import { gameCatalog, type GameDefinition } from './data/gameCatalog'
 import {
-  configureSessionGames,
-  finishGame,
-  finishSession,
-  loadGameSnapshot,
   getActiveSessionId,
+  loadGameSnapshot,
+  startSession,
   subscribeToGameRoom,
-  lockRound,
-  revealRound,
-  selectNextGame,
-  skipRound,
-  spinWheel,
-  startRound,
-  submitAnswer,
-  submitVote,
   type GameSnapshot,
 } from './services/supabase/games'
-import { getRoundContent } from './data/gameContent'
 import { getInviteLink, getJoinCodeProblem, normalizeJoinCode, takeInviteCode } from './joinCode'
 import { Lobby } from './components/Lobby'
 import { GameRoom } from './components/GameRoom'
@@ -65,6 +53,9 @@ function getErrorMessage(error: unknown): string {
   }
   return 'Une erreur inattendue est survenue. Réessaie.'
 }
+
+/** De 2 à 30 joueurs, comme la contrainte de la base. */
+const roomCapacities = Array.from({ length: 29 }, (_, index) => index + 2)
 
 const savedRoomKey = 'pyjama-party-room'
 
@@ -99,7 +90,7 @@ function App() {
   const [visibility, setVisibility] = useState<RoomVisibility>('private')
   const [maxPlayers, setMaxPlayers] = useState(8)
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([
-    'never-have-i-ever',
+    'photo-mystery',
     'lucky-wheel',
     'truth-or-dare',
   ])
@@ -193,11 +184,20 @@ function App() {
         if (active) setRoomError(getErrorMessage(error))
       })
     }
+    // Regroupe les rafales : à 30 joueurs, les réponses arrivent presque ensemble.
+    let timer: number | undefined
+    const scheduleRefresh = () => {
+      timer ??= window.setTimeout(() => {
+        timer = undefined
+        refresh()
+      }, 250)
+    }
     refresh()
-    const unsubscribe = subscribeToGameRoom(sessionId, refresh, setRoomError)
+    const unsubscribe = subscribeToGameRoom(sessionId, scheduleRefresh, setRoomError)
 
     return () => {
       active = false
+      window.clearTimeout(timer)
       unsubscribe()
     }
   }, [sessionId, refreshGame])
@@ -362,9 +362,7 @@ function App() {
     setRoomError('')
     setIsStartingRoom(true)
     try {
-      const startedSessionId = await startRoom(roomSnapshot.room.id)
-      const configuredGames = await configureSessionGames(startedSessionId, roomSnapshot.room.game_ids, roundCount)
-      if (configuredGames[0]) await selectNextGame(startedSessionId, configuredGames[0].id)
+      const startedSessionId = await startSession(roomSnapshot.room.id, roundCount)
       setSessionId(startedSessionId)
       await refreshGame(startedSessionId)
       setRoomSnapshot(await refreshRoom(roomSnapshot.room.id))
@@ -373,21 +371,6 @@ function App() {
     } finally {
       setIsStartingRoom(false)
     }
-  }
-
-  async function handleStartGameRound(sessionGameId: string, gameId: string) {
-    if (!roomSnapshot) return
-    const existingRounds = gameSnapshot?.rounds.filter((round) => round.session_game_id === sessionGameId).length ?? 0
-    const roundNumber = existingRounds + 1
-    const usesRotation = ['lucky-wheel', 'word-guess', 'best-friends-quiz', 'truth-or-dare'].includes(gameId)
-    const currentPlayerId = usesRotation
-      ? roomSnapshot.members[existingRounds % roomSnapshot.members.length]?.id ?? null
-      : null
-
-    await runGameAction(() => startRound(sessionGameId, {
-      currentPlayerId,
-      ...getRoundContent(gameId, sessionGameId, roundNumber),
-    }))
   }
 
   async function runGameAction(action: () => Promise<unknown>) {
@@ -458,16 +441,7 @@ function App() {
             snapshot={gameSnapshot}
             error={roomError}
             isAction={isGameAction}
-            onStartRound={(sessionGameId, gameId) => void handleStartGameRound(sessionGameId, gameId)}
-            onSelectGame={(sessionGameId) => void runGameAction(() => selectNextGame(gameSnapshot.session.id, sessionGameId))}
-            onFinishGame={(sessionGameId) => void runGameAction(() => finishGame(sessionGameId))}
-            onFinishSession={() => void runGameAction(() => finishSession(gameSnapshot.session.id))}
-            onLock={(roundId) => void runGameAction(() => lockRound(roundId))}
-            onReveal={(roundId) => void runGameAction(() => revealRound(roundId))}
-            onSkip={(roundId) => void runGameAction(() => skipRound(roundId))}
-            onAnswer={(roundId, text, data) => void runGameAction(() => submitAnswer(roundId, text, data))}
-            onVote={(roundId, memberId) => void runGameAction(() => submitVote(roundId, memberId))}
-            onSpin={(roundId) => void runGameAction(() => spinWheel(roundId))}
+            onAction={(action) => void runGameAction(action)}
             onLeave={() => void handleLeaveRoom()}
           />
         )}
@@ -518,7 +492,7 @@ function App() {
                   <span>{game.category}</span>
                   <h3>{game.title}</h3>
                   <p>{game.description}</p>
-                  <small>{game.available ? game.players : 'Bientôt disponible'}</small>
+                  <small>{game.players}</small>
                 </div>
                 <ChevronRight className="game-arrow" size={18} />
                 <span className="discover-label">Découvrir</span>
@@ -591,7 +565,7 @@ function App() {
                 </fieldset>
                 <label>Nombre maximum de joueurs
                   <select value={maxPlayers} onChange={(event) => setMaxPlayers(Number(event.target.value))}>
-                    {[2, 4, 6, 8, 10, 12, 16].map((count) => <option key={count} value={count}>{count} joueurs</option>)}
+                    {roomCapacities.map((count) => <option key={count} value={count}>{count} joueurs</option>)}
                   </select>
                 </label>
                 <fieldset className="games-fieldset">
@@ -599,8 +573,8 @@ function App() {
                   <div className="game-options">
                     {gameCatalog.map((game) => (
                       <label className="game-option" key={game.id}>
-                        <input type="checkbox" checked={selectedGameIds.includes(game.id)} disabled={!game.available} onChange={() => toggleGame(game.id)} />
-                        <span>{game.title}{game.available ? '' : ' (bientôt)'}</span>
+                        <input type="checkbox" checked={selectedGameIds.includes(game.id)} onChange={() => toggleGame(game.id)} />
+                        <span>{game.title}</span>
                       </label>
                     ))}
                   </div>
@@ -617,7 +591,7 @@ function App() {
                   <div className="game-detail-heading">
                     <span className="section-kicker">{selectedGame.category}</span>
                     <h2 id="modal-title">{selectedGame.title}</h2>
-                    <p>{selectedGame.players}{selectedGame.available ? '' : ' · Bientôt disponible'}</p>
+                    <p>{selectedGame.players}</p>
                   </div>
                 </div>
                 <p className="game-detail-description">{selectedGame.description}</p>

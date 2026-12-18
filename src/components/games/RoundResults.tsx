@@ -1,23 +1,48 @@
 import { useEffect, useState } from 'react'
+import { getLabel, truthOrDareChoices, wheelCategories } from '../../data/gameOptions'
 import type { RoomMemberRow } from '../../services/supabase/database.types'
 import { getRoundResults, type PublicGameRoundRow, type RoundResultsData } from '../../services/supabase/games'
+import { finalStage } from '../../services/supabase/photos'
+import { RoundPhoto } from './RoundPhoto'
 import { readField, readText } from './gameProps'
 
-const choiceLabels: Record<string, string> = {
-  done: 'L’a déjà fait',
-  never: 'Ne l’a jamais fait',
-  truth: 'Vérité',
-  dare: 'Action',
-  pass: 'A passé son tour',
-}
+const choiceLabels: Record<string, string> = { done: 'L’a déjà fait', never: 'Ne l’a jamais fait' }
 
 type RoundResultsProps = {
+  roomId: string
   round: PublicGameRoundRow
   gameId: string
   currentPlayer: RoomMemberRow | null
 }
 
-export function RoundResults({ round, gameId, currentPlayer }: RoundResultsProps) {
+function Solution({ gameId, secret }: { gameId: string, secret: RoundResultsData['round']['secret_data'] }) {
+  if (gameId === 'word-guess') return <p>Le mot était : <strong>{readText(secret, 'word')}</strong></p>
+  if (gameId === 'photo-mystery') return <p>La réponse était : <strong>{readText(secret, 'answer')}</strong></p>
+  if (gameId === 'music-quiz') return <p>C’était : <strong>{readText(secret, 'title')}</strong>, {readText(secret, 'artist')}</p>
+  return null
+}
+
+/** Action ou Vérité et La Roue : tout est déjà public, il n'y a rien à charger. */
+function ChallengeSummary({ round, currentPlayer }: Pick<RoundResultsProps, 'round' | 'currentPlayer'>) {
+  const name = currentPlayer?.nickname ?? 'Le joueur désigné'
+  const label = getLabel(wheelCategories, readText(round.round_data, 'category'))
+    ?? getLabel(truthOrDareChoices, readText(round.round_data, 'choice'))
+  return (
+    <div className="revealed-results" role="status">
+      <span className="section-kicker">MANCHE TERMINÉE</span>
+      {readField(round.round_data, 'passed')
+        ? <p>{name} a passé son tour.</p>
+        : <p>{name}{label ? ` · ${label}` : ''} : <strong>{readText(round.round_data, 'text')}</strong></p>}
+    </div>
+  )
+}
+
+export function RoundResults(props: RoundResultsProps) {
+  if (props.gameId === 'lucky-wheel' || props.gameId === 'truth-or-dare') return <ChallengeSummary {...props} />
+  return <SecretResults {...props} />
+}
+
+function SecretResults({ roomId, round, gameId }: RoundResultsProps) {
   const [results, setResults] = useState<RoundResultsData | null>(null)
   const [hasError, setHasError] = useState(false)
 
@@ -38,38 +63,41 @@ export function RoundResults({ round, gameId, currentPlayer }: RoundResultsProps
   if (hasError) return <p className="role-note" role="status">Les résultats n’ont pas pu être chargés.</p>
   if (!results) return <p className="role-note">Chargement des résultats…</p>
 
-  const word = readText(results.round.secret_data, 'word')
-  const wheelResult = readText(readField(round.round_data, 'result'), 'text')
-  const voteCounts = new Map<string, { nickname: string, count: number }>()
+  const voteCounts = new Map<string, { nickname: string, voters: string[] }>()
   for (const vote of results.votes) {
-    const entry = voteCounts.get(vote.target_member_id) ?? { nickname: vote.target_nickname, count: 0 }
-    voteCounts.set(vote.target_member_id, { ...entry, count: entry.count + 1 })
+    const entry = voteCounts.get(vote.target_member_id) ?? { nickname: vote.target_nickname, voters: [] }
+    voteCounts.set(vote.target_member_id, { ...entry, voters: [...entry.voters, vote.voter_nickname] })
   }
-  const ranking = [...voteCounts.entries()].sort(([, a], [, b]) => b.count - a.count)
-  const isEmpty = !wheelResult && results.answers.length === 0 && ranking.length === 0
+  const mostVotes = Math.max(0, ...[...voteCounts.values()].map((entry) => entry.voters.length))
+  const designated = [...voteCounts.values()].filter((entry) => entry.voters.length === mostVotes).map((entry) => entry.nickname)
+  // La vraie réponse de la personne ciblée passe en premier.
+  const answers = results.answers.toSorted((a, b) => (
+    Number(b.member_id === round.current_player_id) - Number(a.member_id === round.current_player_id)
+  ))
 
   return (
-    <div className="revealed-results" role="status">
-      <span className="section-kicker">RÉSULTATS</span>
-      {word && <p>Le mot était : <strong>{word}</strong></p>}
-      {wheelResult && <p>{currentPlayer ? `${currentPlayer.nickname} : ` : ''}<strong>{wheelResult}</strong></p>}
-      {isEmpty && <p>Aucune réponse pour cette manche.</p>}
-      <ul>
-        {results.answers.map((answer) => {
-          const choice = readText(answer.answer_data, 'choice')
-          const prompt = gameId === 'truth-or-dare' && choice ? readText(round.round_data, choice) : null
-          const isTarget = gameId === 'best-friends-quiz' && answer.member_id === round.current_player_id
-          return (
-            <li key={answer.member_id}>
-              <span>{answer.nickname}{isTarget ? ' (la vraie réponse)' : ''}</span>
-              <strong>{answer.answer_text ?? (choice ? choiceLabels[choice] ?? choice : '—')}{prompt ? ` : ${prompt}` : ''}</strong>
-            </li>
-          )
-        })}
-        {ranking.map(([memberId, { nickname, count }]) => (
-          <li key={memberId}><span>{nickname}</span><strong>{count} vote{count > 1 ? 's' : ''}</strong></li>
-        ))}
-      </ul>
-    </div>
+    <>
+      {gameId === 'photo-mystery' && <RoundPhoto roomId={roomId} roundId={round.id} stage={finalStage} alt={readText(results.round.secret_data, 'answer') ?? 'Photo révélée'} />}
+      <div className="revealed-results" role="status">
+        <span className="section-kicker">RÉSULTATS</span>
+        <Solution gameId={gameId} secret={results.round.secret_data} />
+        {designated.length > 0 && <p>{designated.length > 1 ? 'Égalité entre' : 'Le groupe a désigné'} : <strong>{designated.join(', ')}</strong></p>}
+        {answers.length === 0 && results.votes.length === 0 && <p>Aucune réponse pour cette manche.</p>}
+        <ul>
+          {answers.map((answer) => {
+            const choice = readText(answer.answer_data, 'choice')
+            return (
+              <li key={answer.member_id}>
+                <span>{answer.nickname}{answer.member_id === round.current_player_id ? ' (la vraie réponse)' : ''}</span>
+                <strong>{answer.answer_text ?? (choice ? choiceLabels[choice] : '—')}</strong>
+              </li>
+            )
+          })}
+          {results.votes.map((vote) => (
+            <li key={vote.voter_member_id}><span>{vote.voter_nickname} a voté pour</span><strong>{vote.target_nickname}</strong></li>
+          ))}
+        </ul>
+      </div>
+    </>
   )
 }

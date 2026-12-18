@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { getRoundSecret } from '../../services/supabase/games'
+import { getRoundSecret, runRoundAction } from '../../services/supabase/games'
 import { AnswerForm } from './AnswerForm'
-import { readText, type GameProps } from './gameProps'
+import { readList, readNumber, readText, type GameProps } from './gameProps'
 
 function SecretWord({ roundId }: { roundId: string }) {
   const [word, setWord] = useState<string | null>(null)
@@ -33,19 +33,35 @@ function SecretWord({ roundId }: { roundId: string }) {
 }
 
 export function WordGuessGame(props: GameProps) {
-  if (props.isCurrentPlayer) {
-    return (
-      <>
-        <SecretWord key={props.round.id} roundId={props.round.id} />
-        <p className="role-note">Fais deviner ce mot à voix haute, sans le prononcer ni le traduire.</p>
-      </>
-    )
-  }
+  const { round, members, currentMember, currentPlayer, isCurrentPlayer, isAction, onAction } = props
+  const passesLeft = readNumber(round.round_data, 'passes_left')
+  const solvedBy = readList(round.round_data, 'solved_by')
+  const solvers = members.filter((member) => solvedBy.includes(member.id)).map((member) => member.nickname)
+  const hasSolved = currentMember !== null && solvedBy.includes(currentMember.id)
+  const isActive = round.status === 'active'
 
   return (
     <>
-      <p className="role-note">{props.currentPlayer?.nickname ?? 'Le présentateur'} te fait deviner un mot.</p>
-      <AnswerForm {...props} label="Ta proposition" placeholder="Écris le mot" />
+      {solvers.length > 0 && <p className="success-note" role="status">Trouvé par {solvers.join(', ')} !</p>}
+      {isCurrentPlayer ? (
+        <>
+          <SecretWord key={`${round.id}-${passesLeft}`} roundId={round.id} />
+          <p className="role-note">Fais deviner ce mot à voix haute, sans le prononcer ni le traduire.</p>
+          {isActive && (
+            <div className="choice-action-list">
+              <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => runRoundAction('confirm_word_found', round.id))}>Mot trouvé</button>
+              <button className="leave-button" type="button" disabled={isAction || passesLeft < 1} onClick={() => onAction(() => runRoundAction('pass_word', round.id))}>Changer de mot ({passesLeft})</button>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="role-note">{currentPlayer?.nickname ?? 'Le présentateur'} te fait deviner un mot.</p>
+          {hasSolved
+            ? <p className="success-note">Bravo, c’est le bon mot. Garde-le pour toi !</p>
+            : <AnswerForm key={passesLeft} {...props} label="Ta proposition" placeholder="Écris le mot" />}
+        </>
+      )}
     </>
   )
 }

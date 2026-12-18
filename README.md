@@ -50,21 +50,27 @@ supabase db push
 - Cycle complet d’une soirée : choix du jeu, manches, verrouillage, révélation,
   passage, fin de jeu et fin de session.
 - Réponses et votes uniques, visibles des autres joueurs après la révélation.
-- Mot secret lisible par le seul joueur désigné (`get_round_secret`) et tirage
-  de la roue côté serveur (`spin_wheel`).
-- Changements PostgreSQL publiés via Supabase Realtime.
+- Contenu des manches tiré par le serveur (`start_next_round`) depuis
+  `game_content` : aucun joueur, hôte compris, ne reçoit un secret avant la
+  révélation. Seul le présentateur lit son mot (`get_round_secret`).
+- Roue, remplacements, passages et rotation des joueurs arbitrés côté serveur.
+- Photos dans le bucket privé `round-photos` : les règles d’accès suivent
+  l’étape de dévoilement, l’original n’est lisible qu’après la révélation.
+- Changements PostgreSQL publiés via Supabase Realtime, sans les secrets.
 
 Les appels sensibles passent par des fonctions SQL `SECURITY DEFINER` avec un
-`search_path` fixe et des droits d’exécution réduits. L’hôte fournit le contenu
-des manches : son navigateur connaît donc techniquement le mot secret.
+`search_path` fixe et des droits d’exécution réduits.
 
-## État fonctionnel et prochaines étapes
+## Jeux
 
-Six jeux sont jouables. « Photo Mystère » et « Devine la chanson » sont marqués
-« Bientôt disponible » (`available: false` dans `src/data/gameCatalog.ts`) : ils
-demandent l’import de photos via Storage et des extraits audio sous licence.
+Les huit jeux sont jouables, de 1 à 5 manches, sans score ni classement. L’hôte
+choisit chaque jeu et ses réglages. Les joueurs peuvent ajouter leurs propres
+questions et défis, sauf pour les jeux à secret. « Devine la chanson » joue par
+synthèse des mélodies du domaine public : aucun fichier audio n’est distribué.
 
-Restent à construire : les scores, la modération et les tests automatisés.
+Restent à faire : la modération automatique des contenus, des tests automatisés
+dans le dépôt et l’effacement des photos d’un présentateur qui quitte la salle
+avant la fin du jeu.
 
 Avant une mise en production, limiter les tentatives de code (par utilisateur et
 par IP) : `join_room_by_code` n’applique actuellement aucune limite.

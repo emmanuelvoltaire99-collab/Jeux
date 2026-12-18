@@ -1,6 +1,7 @@
+import { submitVote } from '../../services/supabase/games'
 import type { GameProps } from './gameProps'
 
-export function MostLikelyGame({ round, members, currentMember, myVote, isAction, onVote }: GameProps) {
+export function MostLikelyGame({ round, members, currentMember, myVote, isAction, onAction }: GameProps) {
   return (
     <div className="vote-control">
       <span>Vote pour un autre joueur</span>
@@ -14,7 +15,7 @@ export function MostLikelyGame({ round, members, currentMember, myVote, isAction
               key={member.id}
               aria-pressed={isSelected}
               disabled={isAction || round.status !== 'active'}
-              onClick={() => onVote(member.id)}
+              onClick={() => onAction(() => submitVote(round.id, member.id))}
             >
               {member.nickname}
             </button>

@@ -1,14 +1,30 @@
-import type { ComponentType } from 'react'
-import type { Json } from '../services/supabase/database.types'
+import { useEffect, type ComponentType } from 'react'
 import type { RoomSnapshot } from '../services/supabase/rooms'
-import type { GameSnapshot } from '../services/supabase/games'
+import {
+  finishGame,
+  finishSession,
+  lockRound,
+  revealRound,
+  runRoundAction,
+  skipRound,
+  startNextRound,
+  type GameSnapshot,
+} from '../services/supabase/games'
+import { deletePhotos } from '../services/supabase/photos'
 import { gameCatalog } from '../data/gameCatalog'
-import { readText, type GameProps } from './games/gameProps'
+import { contentLevels, getLabel } from '../data/gameOptions'
+import { CustomContent } from './CustomContent'
+import { GameSetup } from './GameSetup'
+import { readField, readList, readText, type GameProps, type RunAction } from './games/gameProps'
+import { Countdown } from './games/Countdown'
+import { RoundProgress } from './games/RoundProgress'
 import { RoundResults } from './games/RoundResults'
+import { PhotoMysteryGame } from './games/PhotoMysteryGame'
 import { LuckyWheelGame } from './games/LuckyWheelGame'
 import { NeverHaveIEverGame } from './games/NeverHaveIEverGame'
 import { WordGuessGame } from './games/WordGuessGame'
 import { BestFriendsQuizGame } from './games/BestFriendsQuizGame'
+import { MusicQuizGame } from './games/MusicQuizGame'
 import { MostLikelyGame } from './games/MostLikelyGame'
 import { TruthOrDareGame } from './games/TruthOrDareGame'
 
@@ -17,43 +33,41 @@ export type GameRoomProps = {
   snapshot: GameSnapshot
   error: string
   isAction: boolean
-  onStartRound: (sessionGameId: string, gameId: string) => void
-  onSelectGame: (sessionGameId: string) => void
-  onFinishGame: (sessionGameId: string) => void
-  onFinishSession: () => void
-  onLock: (roundId: string) => void
-  onReveal: (roundId: string) => void
-  onSkip: (roundId: string) => void
-  onAnswer: (roundId: string, text: string | null, data: Json) => void
-  onVote: (roundId: string, memberId: string) => void
-  onSpin: (roundId: string) => void
+  onAction: RunAction
   onLeave: () => void
 }
 
 const gameViews: Record<string, ComponentType<GameProps>> = {
+  'photo-mystery': PhotoMysteryGame,
   'lucky-wheel': LuckyWheelGame,
   'never-have-i-ever': NeverHaveIEverGame,
   'word-guess': WordGuessGame,
   'best-friends-quiz': BestFriendsQuizGame,
+  'music-quiz': MusicQuizGame,
   'most-likely': MostLikelyGame,
   'truth-or-dare': TruthOrDareGame,
 }
 
+/** Jeux où seul le joueur désigné agit : ni réponses, ni verrouillage séparé. */
+const challengeGames = ['lucky-wheel', 'truth-or-dare']
+/** Jeux où le joueur désigné ne répond pas. */
+const presenterGames = ['photo-mystery', 'word-guess']
+
 const roundStatusLabels = {
-  ready: 'Prête',
+  ready: 'En préparation',
   active: 'En cours',
   locked: 'Verrouillée',
   revealed: 'Révélée',
   skipped: 'Passée',
 }
 
-export function GameRoom(props: GameRoomProps) {
-  const { room, snapshot, isAction } = props
+export function GameRoom({ room, snapshot, error, isAction, onAction, onLeave }: GameRoomProps) {
+  const roomId = room.room.id
   const isHost = room.room.host_id === room.currentUserId
   const isFinished = snapshot.session.status === 'finished'
   const activeGame = snapshot.games.find((game) => game.status === 'active') ?? null
   const pendingGames = snapshot.games.filter((game) => game.status === 'pending')
-  const gameDefinition = gameCatalog.find((game) => game.id === activeGame?.game_id)
+  const gameId = activeGame?.game_id ?? ''
 
   // Les manches sont triées par numéro : la dernière est la manche courante.
   const rounds = snapshot.rounds.filter((round) => round.session_game_id === activeGame?.id)
@@ -63,11 +77,28 @@ export function GameRoom(props: GameRoomProps) {
 
   const currentMember = room.members.find((member) => member.user_id === room.currentUserId) ?? null
   const currentPlayer = room.members.find((member) => member.id === round?.current_player_id) ?? null
+  const isCurrentPlayer = currentPlayer !== null && currentPlayer.id === currentMember?.id
   const prompt = readText(round?.round_data, 'prompt')
-  const category = readText(round?.round_data, 'category')
-  const GameView = activeGame ? gameViews[activeGame.game_id] : undefined
+  const detail = gameId === 'word-guess'
+    ? readText(round?.round_data, 'category')
+    : getLabel(contentLevels, readText(round?.round_data, 'level'))
+  const endsAt = round?.status === 'active' ? readText(round.round_data, 'ends_at') : null
+  const isChallenge = challengeGames.includes(gameId)
+  const isChallengePlayed = readText(round?.round_data, 'text') !== null || Boolean(readField(round?.round_data, 'passed'))
+  const GameView = gameViews[gameId]
 
-  let title = gameDefinition?.title ?? 'Sélection des jeux'
+  // Une fois Photo Mystère terminé, chaque présentateur efface ses propres photos.
+  const photoGame = snapshot.games.find((game) => game.game_id === 'photo-mystery')
+  const myFinishedPhotos = photoGame && ['completed', 'skipped'].includes(photoGame.status)
+    ? snapshot.rounds
+      .filter((item) => item.session_game_id === photoGame.id && item.current_player_id === currentMember?.id)
+      .map((item) => item.id).join()
+    : ''
+  useEffect(() => {
+    if (myFinishedPhotos) void deletePhotos(roomId, myFinishedPhotos.split(',')).catch(() => undefined)
+  }, [roomId, myFinishedPhotos])
+
+  let title = gameCatalog.find((game) => game.id === gameId)?.title ?? 'Sélection des jeux'
   if (isFinished) title = 'La soirée est terminée'
 
   return (
@@ -78,27 +109,22 @@ export function GameRoom(props: GameRoomProps) {
           <h2>{title}</h2>
         </div>
         <div className="game-room-actions">
-          {isHost && !isFinished && <button className="leave-button" type="button" disabled={isAction} onClick={props.onFinishSession}>Terminer la session</button>}
-          <button className="leave-button" type="button" onClick={props.onLeave}>Quitter</button>
+          {isHost && !isFinished && <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => finishSession(snapshot.session.id))}>Terminer la session</button>}
+          <button className="leave-button" type="button" onClick={onLeave}>Quitter</button>
         </div>
       </header>
 
-      {props.error && <p className="room-message" role="status">{props.error}</p>}
+      {error && <p className="room-message" role="alert">{error}</p>}
 
       {isFinished && <p className="role-note">Merci d’avoir joué ! Quitte la salle pour en créer ou en rejoindre une autre.</p>}
 
       {!isFinished && !activeGame && (
         <div className="game-selection">
           <h3>{pendingGames.length > 0 ? 'Choisis le prochain jeu' : 'Tous les jeux sont terminés'}</h3>
-          {pendingGames.length > 0 && (isHost ? (
-            <div className="game-choice-list">
-              {pendingGames.map((game) => (
-                <button className="join-public-button" type="button" key={game.id} disabled={isAction} onClick={() => props.onSelectGame(game.id)}>
-                  {gameCatalog.find((item) => item.id === game.game_id)?.title ?? game.game_id}
-                </button>
-              ))}
-            </div>
-          ) : <p className="role-note">L’hôte choisit le prochain jeu.</p>)}
+          {pendingGames.length > 0 && (isHost
+            ? <GameSetup games={pendingGames} isAction={isAction} onAction={onAction} />
+            : <p className="role-note">L’hôte choisit le prochain jeu.</p>)}
+          <CustomContent room={room} gameIds={pendingGames.map((game) => game.game_id)} />
         </div>
       )}
 
@@ -106,47 +132,55 @@ export function GameRoom(props: GameRoomProps) {
         <div className="game-view">
           {round ? (
             <div className="round-status">
-              <span>Manche {round.round_number} / {activeGame.round_count}{category ? ` · ${category}` : ''}</span>
+              <span>Manche {round.round_number} / {activeGame.round_count}{detail ? ` · ${detail}` : ''}</span>
+              {endsAt && <Countdown key={endsAt} endsAt={endsAt} onExpire={isHost ? () => onAction(() => lockRound(round.id)) : undefined} />}
               <strong>{roundStatusLabels[round.status]}</strong>
             </div>
           ) : <p className="role-note">{isHost ? 'Démarre la première manche quand tout le monde est prêt.' : 'L’hôte va démarrer la première manche.'}</p>}
 
           {round && prompt && <h3 className="round-prompt">{prompt}</h3>}
 
-          {round && !isRoundOver && (GameView ? (
+          {round && !isRoundOver && GameView && (
             <GameView
               key={round.id}
+              roomId={roomId}
               round={round}
               members={room.members}
               currentMember={currentMember}
               currentPlayer={currentPlayer}
-              isCurrentPlayer={currentMember !== null && currentMember.id === round.current_player_id}
+              isCurrentPlayer={isCurrentPlayer}
               isHost={isHost}
               myAnswer={snapshot.answers.find((answer) => answer.round_id === round.id && answer.member_id === currentMember?.id) ?? null}
               myVote={snapshot.votes.find((vote) => vote.round_id === round.id && vote.voter_member_id === currentMember?.id) ?? null}
               isAction={isAction}
-              onAnswer={(text, data) => props.onAnswer(round.id, text, data)}
-              onVote={(memberId) => props.onVote(round.id, memberId)}
-              onSpin={() => props.onSpin(round.id)}
+              onAction={onAction}
             />
-          ) : <p className="service-warning">Ce jeu n’est pas encore disponible. L’hôte peut passer la manche.</p>)}
-
-          {round?.status === 'revealed' && <RoundResults key={round.id} round={round} gameId={activeGame.game_id} currentPlayer={currentPlayer} />}
-
-          {isHost && (
-            <div className="round-actions">
-              {round?.status === 'active' && <button className="start-button" type="button" disabled={isAction} onClick={() => props.onLock(round.id)}>Verrouiller</button>}
-              {round?.status === 'locked' && <button className="start-button" type="button" disabled={isAction} onClick={() => props.onReveal(round.id)}>Révéler</button>}
-              {round && !isRoundOver && <button className="leave-button" type="button" disabled={isAction} onClick={() => props.onSkip(round.id)}>Passer la manche</button>}
-              {isRoundOver && hasRoundsLeft && (
-                <button className="start-button" type="button" disabled={isAction} onClick={() => props.onStartRound(activeGame.id, activeGame.game_id)}>
-                  Démarrer la manche {rounds.length + 1}
-                </button>
-              )}
-              {isRoundOver && !hasRoundsLeft && <button className="start-button" type="button" disabled={isAction} onClick={() => props.onFinishGame(activeGame.id)}>Terminer le jeu</button>}
-            </div>
           )}
-          {!isHost && round && isRoundOver && <p className="role-note">En attente de l’hôte pour la suite.</p>}
+
+          {round && !isChallenge && (round.status === 'active' || round.status === 'locked') && (
+            <RoundProgress
+              members={presenterGames.includes(gameId) ? room.members.filter((member) => member.id !== round.current_player_id) : room.members}
+              answeredIds={readList(round.round_data, 'answered')}
+            />
+          )}
+          {round?.status === 'locked' && !isHost && <p className="role-note">Les réponses sont verrouillées. L’hôte va les révéler.</p>}
+          {round?.status === 'revealed' && <RoundResults key={round.id} roomId={roomId} round={round} gameId={gameId} currentPlayer={currentPlayer} />}
+
+          <div className="round-actions">
+            {round?.status === 'active' && !isChallenge && (isHost || (isCurrentPlayer && gameId === 'photo-mystery')) && (
+              <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => lockRound(round.id))}>Verrouiller</button>
+            )}
+            {isHost && (
+              <>
+                {round?.status === 'active' && isChallenge && <button className="start-button" type="button" disabled={isAction || !isChallengePlayed} onClick={() => onAction(() => runRoundAction('close_round', round.id))}>Terminer la manche</button>}
+                {round?.status === 'locked' && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => revealRound(round.id))}>Révéler</button>}
+                {round && !isRoundOver && <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => skipRound(round.id))}>Passer la manche</button>}
+                {isRoundOver && hasRoundsLeft && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => startNextRound(activeGame.id))}>Démarrer la manche {rounds.length + 1}</button>}
+                {isRoundOver && !hasRoundsLeft && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => finishGame(activeGame.id))}>Terminer le jeu</button>}
+              </>
+            )}
+          </div>
+          {!isHost && round && isRoundOver && <p className="role-note">Manche terminée. En attente de l’hôte pour la suite.</p>}
         </div>
       )}
 

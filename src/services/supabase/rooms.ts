@@ -126,18 +126,6 @@ export async function leaveRoom(roomId: string): Promise<void> {
   if (error) throw error
 }
 
-export async function startRoom(roomId: string): Promise<string> {
-  await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
-
-  const { data: sessionId, error } = await supabase.rpc('start_room', {
-    p_room_id: roomId,
-  })
-
-  if (error) throw error
-  return sessionId
-}
-
 export async function refreshRoom(roomId: string): Promise<RoomSnapshot> {
   return loadRoom(roomId)
 }

@@ -165,35 +165,6 @@ export interface Database {
         Args: { p_room_id: string }
         Returns: undefined
       }
-      start_room: {
-        Args: { p_room_id: string }
-        Returns: string
-      }
-      configure_session_games: {
-        Args: {
-          p_session_id: string
-          p_game_ids: string[]
-          p_round_count?: number
-        }
-        Returns: GameSessionGameRow[]
-      }
-      select_next_game: {
-        Args: {
-          p_session_id: string
-          p_session_game_id: string
-        }
-        Returns: GameSessionGameRow
-      }
-      start_round: {
-        Args: {
-          p_session_game_id: string
-          p_current_player_id?: string | null
-          p_content_id?: string | null
-          p_round_data?: Json
-          p_secret_data?: Json
-        }
-        Returns: GameRoundRow
-      }
       submit_answer: {
         Args: {
           p_round_id: string
@@ -233,9 +204,71 @@ export interface Database {
         Args: { p_round_id: string }
         Returns: Json
       }
+      close_round: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
       spin_wheel: {
         Args: { p_round_id: string }
-        Returns: Json
+        Returns: undefined
+      }
+      pass_challenge: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
+      pass_word: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
+      confirm_word_found: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
+      play_clip: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
+      sharpen_photo: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
+      draw_truth_or_dare: {
+        Args: { p_round_id: string, p_choice: 'truth' | 'dare' }
+        Returns: undefined
+      }
+      submit_photo: {
+        Args: { p_round_id: string, p_answer: string }
+        Returns: undefined
+      }
+      start_session: {
+        Args: { p_room_id: string, p_round_count?: number }
+        Returns: string
+      }
+      start_game: {
+        Args: { p_session_game_id: string, p_round_count: number, p_settings?: Json }
+        Returns: GameSessionGameRow
+      }
+      start_next_round: {
+        Args: { p_session_game_id: string }
+        Returns: string
+      }
+      server_now: {
+        Args: Record<string, never>
+        Returns: string
+      }
+      add_custom_content: {
+        Args: {
+          p_room_id: string
+          p_game_id: string
+          p_content_type: string
+          p_text: string
+          p_level?: string | null
+        }
+        Returns: undefined
+      }
+      delete_custom_content: {
+        Args: { p_content_id: string }
+        Returns: undefined
       }
       get_round_results: {
         Args: { p_round_id: string }

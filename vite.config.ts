@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'PYJAMA PARTY',
         short_name: 'Pyjama',
         description: 'Play together. Laugh together.',
-        theme_color: '#241B35',
-        background_color: '#FAF8FC',
+        theme_color: '#292238',
+        background_color: '#f8f6f2',
         display: 'standalone',
         start_url: '/',
         icons: [

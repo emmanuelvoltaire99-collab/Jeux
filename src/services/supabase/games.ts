@@ -2,50 +2,13 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { ensureAnonymousSession, getSupabaseClient } from './client'
 import type {
   GameAnswerRow,
+  GameContentRow,
   GameRoundRow,
   GameSessionGameRow,
   GameSessionRow,
   GameVoteRow,
   Json,
 } from './database.types'
-
-export async function configureSessionGames(
-  sessionId: string,
-  gameIds: string[],
-  roundCount = 3,
-): Promise<GameSessionGameRow[]> {
-  await ensureAnonymousSession()
-
-  const supabase = getSupabaseClient()
-
-  const { data, error } = await supabase.rpc('configure_session_games', {
-    p_session_id: sessionId,
-    p_game_ids: gameIds,
-    p_round_count: roundCount,
-  })
-
-  if (error) throw error
-
-  return data
-}
-
-export async function selectNextGame(
-  sessionId: string,
-  sessionGameId: string,
-): Promise<GameSessionGameRow> {
-  await ensureAnonymousSession()
-
-  const supabase = getSupabaseClient()
-
-  const { data, error } = await supabase.rpc('select_next_game', {
-    p_session_id: sessionId,
-    p_session_game_id: sessionGameId,
-  })
-
-  if (error) throw error
-
-  return data
-}
 
 export type PublicGameRoundRow = Omit<GameRoundRow, 'secret_data'>
 
@@ -147,28 +110,6 @@ export function subscribeToGameRoom(
   }
 }
 
-export async function startRound(
-  sessionGameId: string,
-  options: {
-    currentPlayerId?: string | null
-    contentId?: string | null
-    roundData?: Json
-    secretData?: Json
-  } = {},
-): Promise<GameRoundRow> {
-  await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
-  const { data, error } = await supabase.rpc('start_round', {
-    p_session_game_id: sessionGameId,
-    p_current_player_id: options.currentPlayerId ?? null,
-    p_content_id: options.contentId ?? null,
-    p_round_data: options.roundData ?? {},
-    p_secret_data: options.secretData ?? {},
-  })
-  if (error) throw error
-  return data
-}
-
 export async function submitAnswer(
   roundId: string,
   answerText: string | null = null,
@@ -236,14 +177,6 @@ export async function finishSession(sessionId: string): Promise<GameSessionRow> 
   return data
 }
 
-export async function spinWheel(roundId: string): Promise<Json> {
-  await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
-  const { data, error } = await supabase.rpc('spin_wheel', { p_round_id: roundId })
-  if (error) throw error
-  return data
-}
-
 export async function getRoundSecret(roundId: string): Promise<Json> {
   await ensureAnonymousSession()
   const supabase = getSupabaseClient()
@@ -255,7 +188,7 @@ export async function getRoundSecret(roundId: string): Promise<Json> {
 export type RoundResultsData = {
   round: { secret_data: Json }
   answers: { member_id: string, nickname: string, answer_text: string | null, answer_data: Json }[]
-  votes: { voter_member_id: string, target_member_id: string, target_nickname: string }[]
+  votes: { voter_member_id: string, voter_nickname: string, target_member_id: string, target_nickname: string }[]
 }
 
 export async function getRoundResults(roundId: string): Promise<RoundResultsData> {
@@ -264,4 +197,97 @@ export async function getRoundResults(roundId: string): Promise<RoundResultsData
   const { data, error } = await supabase.rpc('get_round_results', { p_round_id: roundId })
   if (error) throw error
   return data as unknown as RoundResultsData
+}
+
+type RoundAction =
+  | 'close_round'
+  | 'spin_wheel'
+  | 'pass_challenge'
+  | 'pass_word'
+  | 'confirm_word_found'
+  | 'play_clip'
+  | 'sharpen_photo'
+
+/** Actions de manche sans paramètre : le serveur vérifie le rôle de l'appelant. */
+export async function runRoundAction(action: RoundAction, roundId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc(action, { p_round_id: roundId })
+  if (error) throw error
+}
+
+export async function drawTruthOrDare(roundId: string, choice: 'truth' | 'dare'): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('draw_truth_or_dare', { p_round_id: roundId, p_choice: choice })
+  if (error) throw error
+}
+
+/** Crée la session et ses jeux ; l'hôte choisit ensuite le premier. */
+export async function startSession(roomId: string, roundCount: number): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('start_session', { p_room_id: roomId, p_round_count: roundCount })
+  if (error) throw error
+  return data
+}
+
+export async function startGame(sessionGameId: string, roundCount: number, settings: Json): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('start_game', {
+    p_session_game_id: sessionGameId,
+    p_round_count: roundCount,
+    p_settings: settings,
+  })
+  if (error) throw error
+}
+
+export async function startNextRound(sessionGameId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('start_next_round', { p_session_game_id: sessionGameId })
+  if (error) throw error
+}
+
+let clockOffset: Promise<number> | undefined
+
+/** Écart en millisecondes entre l'horloge du serveur et celle de l'appareil. */
+export function getClockOffset(): Promise<number> {
+  clockOffset ??= measureClockOffset().catch((error: unknown) => {
+    clockOffset = undefined
+    throw error
+  })
+  return clockOffset
+}
+
+async function measureClockOffset(): Promise<number> {
+  let best = { roundTrip: Infinity, offset: 0 }
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const sentAt = Date.now()
+    const { data, error } = await getSupabaseClient().rpc('server_now')
+    if (error) throw error
+    const roundTrip = Date.now() - sentAt
+    if (roundTrip < best.roundTrip) best = { roundTrip, offset: Date.parse(data) - (sentAt + roundTrip / 2) }
+  }
+  return best.offset
+}
+
+export async function listCustomContent(roomId: string): Promise<GameContentRow[]> {
+  const { data, error } = await getSupabaseClient()
+    .from('game_content')
+    .select('*')
+    .eq('room_id', roomId)
+    .order('created_at')
+  if (error) throw error
+  return data
+}
+
+export async function addCustomContent(
+  roomId: string,
+  content: { gameId: string, type: string, text: string, level: string | null },
+): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('add_custom_content', {
+    p_room_id: roomId,
+    p_game_id: content.gameId,
+    p_content_type: content.type,
+    p_text: content.text,
+    p_level: content.level,
+  })
+  if (error) throw error
+}
+
+export async function deleteCustomContent(contentId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('delete_custom_content', { p_content_id: contentId })
+  if (error) throw error
 }

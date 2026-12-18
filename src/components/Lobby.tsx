@@ -1,6 +1,7 @@
 import { Check, Link2, UserRound } from 'lucide-react'
 import type { RoomSnapshot } from '../services/supabase/rooms'
 import { gameCatalog } from '../data/gameCatalog'
+import { CustomContent } from './CustomContent'
 
 type LobbyProps = {
   snapshot: RoomSnapshot
@@ -47,7 +48,7 @@ export function Lobby(props: LobbyProps) {
       )}
 
       {isHost && (
-        <label className="round-count-control">Manches par jeu
+        <label className="round-count-control">Manches par défaut
           <select value={props.roundCount} onChange={(event) => props.onRoundCountChange(Number(event.target.value))}>
             {[1, 2, 3, 4, 5].map((count) => <option key={count} value={count}>{count} manche{count > 1 ? 's' : ''}</option>)}
           </select>
@@ -79,6 +80,7 @@ export function Lobby(props: LobbyProps) {
           </div>
         </div>
       </div>
+      <CustomContent room={props.snapshot} gameIds={props.snapshot.room.game_ids} />
     </section>
   )
 }

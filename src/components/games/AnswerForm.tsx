@@ -1,17 +1,18 @@
 import { useState, type FormEvent } from 'react'
+import { submitAnswer } from '../../services/supabase/games'
 import type { GameProps } from './gameProps'
 
-type AnswerFormProps = Pick<GameProps, 'round' | 'myAnswer' | 'isAction' | 'onAnswer'> & {
+type AnswerFormProps = Pick<GameProps, 'round' | 'myAnswer' | 'isAction' | 'onAction'> & {
   label: string
   placeholder: string
 }
 
-export function AnswerForm({ round, myAnswer, isAction, onAnswer, label, placeholder }: AnswerFormProps) {
+export function AnswerForm({ round, myAnswer, isAction, onAction, label, placeholder }: AnswerFormProps) {
   const [text, setText] = useState('')
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (text.trim()) onAnswer(text.trim(), {})
+    if (text.trim()) onAction(() => submitAnswer(round.id, text.trim()))
   }
 
   return (
@@ -25,7 +26,7 @@ export function AnswerForm({ round, myAnswer, isAction, onAnswer, label, placeho
           </div>
         </form>
       )}
-      {myAnswer?.answer_text && <p className="role-note" role="status">Ta réponse enregistrée : <strong>{myAnswer.answer_text}</strong></p>}
+      {myAnswer?.answer_text && <p className="role-note" role="status">Réponse envoyée : <strong>{myAnswer.answer_text}</strong>{round.status === 'active' && ' (modifiable jusqu’au verrouillage)'}</p>}
     </>
   )
 }

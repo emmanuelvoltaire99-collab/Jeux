@@ -1,3 +1,4 @@
+import { submitAnswer } from '../../services/supabase/games'
 import { readText, type GameProps } from './gameProps'
 
 const choices = [
@@ -5,7 +6,7 @@ const choices = [
   { id: 'never', label: 'Je ne l’ai jamais fait' },
 ]
 
-export function NeverHaveIEverGame({ round, myAnswer, isAction, onAnswer }: GameProps) {
+export function NeverHaveIEverGame({ round, myAnswer, isAction, onAction }: GameProps) {
   const selected = readText(myAnswer?.answer_data, 'choice')
 
   return (
@@ -17,7 +18,7 @@ export function NeverHaveIEverGame({ round, myAnswer, isAction, onAnswer }: Game
           key={choice.id}
           aria-pressed={selected === choice.id}
           disabled={isAction || round.status !== 'active'}
-          onClick={() => onAnswer(null, { choice: choice.id })}
+          onClick={() => onAction(() => submitAnswer(round.id, null, { choice: choice.id }))}
         >
           {choice.label}
         </button>

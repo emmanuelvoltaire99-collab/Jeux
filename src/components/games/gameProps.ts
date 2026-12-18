@@ -1,8 +1,12 @@
 import type { GameAnswerRow, GameVoteRow, Json, RoomMemberRow } from '../../services/supabase/database.types'
 import type { PublicGameRoundRow } from '../../services/supabase/games'
 
-/** Une vue de jeu n'est affichée que pendant une manche active ou verrouillée. */
+/** Exécute une action serveur, puis recharge la partie. */
+export type RunAction = (action: () => Promise<unknown>) => void
+
+/** Une vue de jeu est affichée tant que la manche n'est ni révélée ni passée. */
 export type GameProps = {
+  roomId: string
   round: PublicGameRoundRow
   members: RoomMemberRow[]
   currentMember: RoomMemberRow | null
@@ -12,9 +16,7 @@ export type GameProps = {
   myAnswer: GameAnswerRow | null
   myVote: GameVoteRow | null
   isAction: boolean
-  onAnswer: (text: string | null, data: Json) => void
-  onVote: (memberId: string) => void
-  onSpin: () => void
+  onAction: RunAction
 }
 
 export function readField(data: Json | undefined, key: string): Json | undefined {
@@ -24,4 +26,14 @@ export function readField(data: Json | undefined, key: string): Json | undefined
 export function readText(data: Json | undefined, key: string): string | null {
   const value = readField(data, key)
   return typeof value === 'string' && value ? value : null
+}
+
+export function readNumber(data: Json | undefined, key: string): number {
+  const value = readField(data, key)
+  return typeof value === 'number' ? value : 0
+}
+
+export function readList(data: Json | undefined, key: string): string[] {
+  const value = readField(data, key)
+  return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []
 }

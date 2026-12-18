@@ -19,8 +19,6 @@ export type GameDefinition = {
   howToPlay: string[]
   mechanics: string[]
   players: string
-  /** Faux tant que le jeu dépend de médias non pris en charge (photo, audio). */
-  available: boolean
 }
 
 export const gameCatalog: GameDefinition[] = [
@@ -42,12 +40,11 @@ export const gameCatalog: GameDefinition[] = [
       'Le présentateur choisit ou importe une photo.',
       'Les autres joueurs observent la partie visible.',
       'Ils soumettent leurs propositions.',
-      'Le présentateur peut fournir des indices.',
+      'L’hôte ou le présentateur dévoile peu à peu la photo.',
       'L’hôte clôture la manche et révèle la photo.',
     ],
     mechanics: ['image', 'progressive-reveal', 'private-answers', 'hints'],
-    players: '3 à 16 joueurs',
-    available: false,
+    players: '2 à 30 joueurs',
   },
   {
     id: 'lucky-wheel',
@@ -71,8 +68,7 @@ export const gameCatalog: GameDefinition[] = [
       'Le joueur participe ou passe son tour.',
     ],
     mechanics: ['random-wheel', 'challenge-selection', 'pass-option'],
-    players: '2 à 16 joueurs',
-    available: true,
+    players: '2 à 30 joueurs',
   },
   {
     id: 'never-have-i-ever',
@@ -96,8 +92,7 @@ export const gameCatalog: GameDefinition[] = [
       'Le groupe découvre les réponses.',
     ],
     mechanics: ['prompt', 'private-choice', 'simultaneous-reveal'],
-    players: '2 à 16 joueurs',
-    available: true,
+    players: '2 à 30 joueurs',
   },
   {
     id: 'word-guess',
@@ -121,8 +116,7 @@ export const gameCatalog: GameDefinition[] = [
       'La réponse est révélée et le rôle tourne.',
     ],
     mechanics: ['secret-word', 'presenter-rotation', 'private-guesses'],
-    players: '2 à 16 joueurs',
-    available: true,
+    players: '2 à 30 joueurs',
   },
   {
     id: 'best-friends-quiz',
@@ -146,8 +140,7 @@ export const gameCatalog: GameDefinition[] = [
       'Les réponses sont révélées.',
     ],
     mechanics: ['target-player', 'private-answer', 'private-guesses', 'reveal'],
-    players: '3 à 16 joueurs',
-    available: true,
+    players: '2 à 30 joueurs',
   },
   {
     id: 'music-quiz',
@@ -161,7 +154,7 @@ export const gameCatalog: GameDefinition[] = [
       'Les réponses restent privées.',
       'Chaque participant propose une réponse.',
       'La révélation intervient après la clôture.',
-      'Les extraits doivent être utilisés avec les autorisations nécessaires.',
+      'Les mélodies sont du domaine public et jouées par l’application.',
     ],
     howToPlay: [
       'L’hôte lance un extrait audio.',
@@ -171,8 +164,7 @@ export const gameCatalog: GameDefinition[] = [
       'La chanson et son interprète sont révélés.',
     ],
     mechanics: ['audio-playback', 'synchronized-audio', 'private-answers', 'reveal'],
-    players: '2 à 16 joueurs',
-    available: false,
+    players: '2 à 30 joueurs',
   },
   {
     id: 'most-likely',
@@ -196,8 +188,7 @@ export const gameCatalog: GameDefinition[] = [
       'Le groupe découvre les résultats.',
     ],
     mechanics: ['prompt', 'secret-voting', 'no-self-vote', 'simultaneous-reveal'],
-    players: '3 à 16 joueurs',
-    available: true,
+    players: '2 à 30 joueurs',
   },
   {
     id: 'truth-or-dare',
@@ -221,7 +212,6 @@ export const gameCatalog: GameDefinition[] = [
       'Le tour passe au joueur suivant.',
     ],
     mechanics: ['player-selection', 'choice', 'challenge', 'pass-option'],
-    players: '2 à 16 joueurs',
-    available: true,
+    players: '2 à 30 joueurs',
   },
 ]
