@@ -42,35 +42,32 @@ supabase db push
 
 ## Backend inclus
 
-- Migration initiale pour profils, catalogue des huit jeux, salles, membres,
-  configuration, questions, manches, votes, réponses, scores, fichiers et
-  invitations.
-- RLS sur toutes les tables et bucket privé `room-media`.
-- Création de salle et génération du code côté PostgreSQL, stockage du code
-  sous forme de hash et adhésion atomique aux salles privées/publiques.
-- Limitation à dix tentatives de code par minute et par session invitée
-  authentifiée. La production devra aussi appliquer une limite par IP via la
-  passerelle ou une Edge Function pour résister au renouvellement de sessions.
-- Invités authentifiés par Supabase Auth, présence de salle, départ/transfert
-  d’hôte, lancement de la première manche, progression de phase, votes uniques
-  et réponses uniques.
+- Salles, membres, sessions, jeux, manches, réponses, votes et contenus, avec
+  RLS sur toutes les tables.
+- Création de salle et génération du code côté PostgreSQL. Le code est stocké
+  en clair dans `room_secrets`, table inaccessible au navigateur.
+- Invités authentifiés par Supabase Auth, départ et transfert d’hôte.
+- Cycle complet d’une soirée : choix du jeu, manches, verrouillage, révélation,
+  passage, fin de jeu et fin de session.
+- Réponses et votes uniques, visibles des autres joueurs après la révélation.
+- Mot secret lisible par le seul joueur désigné (`get_round_secret`) et tirage
+  de la roue côté serveur (`spin_wheel`).
 - Changements PostgreSQL publiés via Supabase Realtime.
 
-Les appels sensibles passent par des fonctions SQL `SECURITY DEFINER` avec
-`search_path` vide et des droits d’exécution réduits. Le navigateur ne reçoit
-jamais le code hashé d’une salle privée.
+Les appels sensibles passent par des fonctions SQL `SECURITY DEFINER` avec un
+`search_path` fixe et des droits d’exécution réduits. L’hôte fournit le contenu
+des manches : son navigateur connaît donc techniquement le mot secret.
 
 ## État fonctionnel et prochaines étapes
 
-Le frontend peut créer et rejoindre des salles, afficher les membres en temps
-réel, lister les salles publiques et lancer la première manche. Le contenu
-jouable de chaque mini-jeu, les évaluateurs de réponses/points, la modération
-et le cycle complet d’une soirée restent à construire. Les fichiers photo/audio
-ne sont pas téléversés par l’interface à ce stade.
+Six jeux sont jouables. « Photo Mystère » et « Devine la chanson » sont marqués
+« Bientôt disponible » (`available: false` dans `src/data/gameCatalog.ts`) : ils
+demandent l’import de photos via Storage et des extraits audio sous licence.
 
-Avant déploiement, ajouter des tests d’intégration exécutés contre `supabase
-start` pour les permissions RLS, les courses d’inscription, les transitions,
-les doubles votes/réponses, le transfert d’hôte et le contrôle de fichiers.
+Restent à construire : les scores, la modération et les tests automatisés.
+
+Avant une mise en production, limiter les tentatives de code (par utilisateur et
+par IP) : `join_room_by_code` n’applique actuellement aucune limite.
 
 ## Contrôles
 

@@ -11,7 +11,7 @@ export function getSupabaseClient(): SupabaseClient<Database> {
 
   if (!url || !key) {
     throw new Error(
-      'Supabase is not configured. Copy .env.example to .env.local and set the project URL and publishable key.',
+      'Supabase n’est pas configuré. Copie .env.example vers .env.local et renseigne l’URL et la clé publique du projet.',
     )
   }
 
@@ -26,7 +26,17 @@ export function getSupabaseClient(): SupabaseClient<Database> {
   return client
 }
 
-export async function ensureAnonymousSession(): Promise<string> {
+let pendingSession: Promise<string> | undefined
+
+/** Les appels simultanés partagent la même connexion pour ne pas créer plusieurs invités. */
+export function ensureAnonymousSession(): Promise<string> {
+  pendingSession ??= openAnonymousSession().finally(() => {
+    pendingSession = undefined
+  })
+  return pendingSession
+}
+
+async function openAnonymousSession(): Promise<string> {
   const supabase = getSupabaseClient()
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
 
@@ -36,10 +46,10 @@ export async function ensureAnonymousSession(): Promise<string> {
   const { data, error } = await supabase.auth.signInAnonymously()
   if (error) {
     throw new Error(
-      `Could not create a guest session. Enable anonymous sign-ins in Supabase Auth. ${error.message}`,
+      `Impossible de créer une session invitée. Vérifie que les connexions anonymes sont activées dans Supabase Auth. ${error.message}`,
     )
   }
-  if (!data.user) throw new Error('Supabase did not return a user for the guest session.')
+  if (!data.user) throw new Error('Supabase n’a renvoyé aucun utilisateur pour la session invitée.')
 
   return data.user.id
 }

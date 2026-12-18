@@ -1,0 +1,26 @@
+import type { GameProps } from './gameProps'
+
+export function MostLikelyGame({ round, members, currentMember, myVote, isAction, onVote }: GameProps) {
+  return (
+    <div className="vote-control">
+      <span>Vote pour un autre joueur</span>
+      <div>
+        {members.filter((member) => member.id !== currentMember?.id).map((member) => {
+          const isSelected = myVote?.target_member_id === member.id
+          return (
+            <button
+              className={isSelected ? 'start-button' : 'leave-button'}
+              type="button"
+              key={member.id}
+              aria-pressed={isSelected}
+              disabled={isAction || round.status !== 'active'}
+              onClick={() => onVote(member.id)}
+            >
+              {member.nickname}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

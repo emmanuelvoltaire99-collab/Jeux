@@ -229,6 +229,14 @@ export interface Database {
         Args: { p_session_id: string }
         Returns: GameSessionRow
       }
+      get_round_secret: {
+        Args: { p_round_id: string }
+        Returns: Json
+      }
+      spin_wheel: {
+        Args: { p_round_id: string }
+        Returns: Json
+      }
       get_round_results: {
         Args: { p_round_id: string }
         Returns: Json

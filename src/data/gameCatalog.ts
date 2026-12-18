@@ -19,6 +19,8 @@ export type GameDefinition = {
   howToPlay: string[]
   mechanics: string[]
   players: string
+  /** Faux tant que le jeu dépend de médias non pris en charge (photo, audio). */
+  available: boolean
 }
 
 export const gameCatalog: GameDefinition[] = [
@@ -45,6 +47,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['image', 'progressive-reveal', 'private-answers', 'hints'],
     players: '3 à 16 joueurs',
+    available: false,
   },
   {
     id: 'lucky-wheel',
@@ -69,6 +72,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['random-wheel', 'challenge-selection', 'pass-option'],
     players: '2 à 16 joueurs',
+    available: true,
   },
   {
     id: 'never-have-i-ever',
@@ -93,6 +97,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['prompt', 'private-choice', 'simultaneous-reveal'],
     players: '2 à 16 joueurs',
+    available: true,
   },
   {
     id: 'word-guess',
@@ -117,6 +122,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['secret-word', 'presenter-rotation', 'private-guesses'],
     players: '2 à 16 joueurs',
+    available: true,
   },
   {
     id: 'best-friends-quiz',
@@ -141,6 +147,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['target-player', 'private-answer', 'private-guesses', 'reveal'],
     players: '3 à 16 joueurs',
+    available: true,
   },
   {
     id: 'music-quiz',
@@ -165,6 +172,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['audio-playback', 'synchronized-audio', 'private-answers', 'reveal'],
     players: '2 à 16 joueurs',
+    available: false,
   },
   {
     id: 'most-likely',
@@ -189,6 +197,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['prompt', 'secret-voting', 'no-self-vote', 'simultaneous-reveal'],
     players: '3 à 16 joueurs',
+    available: true,
   },
   {
     id: 'truth-or-dare',
@@ -213,5 +222,6 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['player-selection', 'choice', 'challenge', 'pass-option'],
     players: '2 à 16 joueurs',
+    available: true,
   },
 ]

@@ -45,7 +45,7 @@ async function loadRoom(roomId: string): Promise<RoomSnapshot> {
   if (memberResult.error) throw memberResult.error
   const { data: userData, error: userError } = await supabase.auth.getUser()
   if (userError) throw userError
-  if (!userData.user) throw new Error('The active guest session has expired.')
+  if (!userData.user) throw new Error('Ta session invitée a expiré.')
   return {
     room: roomResult.data,
     members: memberResult.data,
@@ -69,7 +69,7 @@ export async function createRoom(
 
   if (error) throw error
   const created = data[0]
-  if (!created) throw new Error('Supabase did not return the new room code.')
+  if (!created) throw new Error('Supabase n’a pas renvoyé le code de la nouvelle salle.')
 
   return {
     snapshot: await loadRoom(created.room_id),
@@ -91,7 +91,7 @@ export async function joinRoomByCode(
 
   if (error) throw error
   if (!roomId) {
-    throw new Error('Room code is invalid, the room is unavailable, or too many join attempts were made. Try again in a minute.')
+    throw new Error('Ce code ne correspond à aucune salle. Vérifie-le et réessaie.')
   }
   return loadRoom(roomId)
 }
@@ -111,6 +111,7 @@ export async function joinPublicRoom(
   if (error) throw error
   return loadRoom(joinedRoomId)
 }
+
 export async function listPublicRooms(): Promise<PublicRoom[]> {
   await ensureAnonymousSession()
   const supabase = getSupabaseClient()
@@ -136,8 +137,23 @@ export async function startRoom(roomId: string): Promise<string> {
   if (error) throw error
   return sessionId
 }
+
 export async function refreshRoom(roomId: string): Promise<RoomSnapshot> {
   return loadRoom(roomId)
+}
+
+/** Recharge une salle mémorisée ; `null` si elle n'existe plus ou si le joueur n'en fait plus partie. */
+export async function restoreRoom(roomId: string): Promise<RoomSnapshot | null> {
+  const userId = await ensureAnonymousSession()
+  const { data, error } = await getSupabaseClient()
+    .from('room_members')
+    .select('id')
+    .eq('room_id', roomId)
+    .eq('user_id', userId)
+    .eq('status', 'active')
+    .maybeSingle()
+  if (error) throw error
+  return data ? loadRoom(roomId) : null
 }
 
 export function subscribeToRoom(
@@ -163,9 +179,14 @@ export function subscribeToRoom(
       },
       onChange,
     )
+    // Postgres n'est écouté qu'après ce message, parfois bien après SUBSCRIBED :
+    // on recharge alors l'état pour rattraper les changements manqués.
+    .on('system', {}, (message: { extension?: string, status?: string }) => {
+      if (message.extension === 'postgres_changes' && message.status === 'ok') onChange()
+    })
     .subscribe((status, error) => {
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        onError(error?.message ?? `Room realtime subscription ${status.toLowerCase()}.`)
+        onError(error?.message ?? 'La connexion temps réel à la salle a été interrompue.')
       }
     })
 
