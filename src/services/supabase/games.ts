@@ -205,6 +205,7 @@ type RoundAction =
   | 'pass_challenge'
   | 'pass_word'
   | 'confirm_word_found'
+  | 'reveal_word_hint'
   | 'play_clip'
   | 'sharpen_photo'
 
@@ -216,6 +217,18 @@ export async function runRoundAction(action: RoundAction, roundId: string): Prom
 
 export async function drawTruthOrDare(roundId: string, choice: 'truth' | 'dare'): Promise<void> {
   const { error } = await getSupabaseClient().rpc('draw_truth_or_dare', { p_round_id: roundId, p_choice: choice })
+  if (error) throw error
+}
+
+/** Indice écrit par le présentateur ; refusé s'il contient le mot. */
+export async function sendWordClue(roundId: string, text: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('send_word_clue', { p_round_id: roundId, p_text: text })
+  if (error) throw error
+}
+
+/** Réponse écrite à une vérité ou à un défi, visible de tous dès l'envoi. */
+export async function submitChallengeResponse(roundId: string, text: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('submit_challenge_response', { p_round_id: roundId, p_text: text })
   if (error) throw error
 }
 

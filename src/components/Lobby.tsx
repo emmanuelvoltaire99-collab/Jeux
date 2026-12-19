@@ -1,6 +1,7 @@
 import { Check, Link2, UserRound } from 'lucide-react'
 import type { RoomSnapshot } from '../services/supabase/rooms'
 import { gameCatalog } from '../data/gameCatalog'
+import { RoomBadges } from './RoomBadges'
 import { CustomContent } from './CustomContent'
 
 type LobbyProps = {
@@ -14,6 +15,7 @@ type LobbyProps = {
   onLeave: () => void
   onCopyCode: () => void
   onCopyLink: () => void
+  onShowRules: (gameId: string) => void
 }
 
 export function Lobby(props: LobbyProps) {
@@ -26,6 +28,7 @@ export function Lobby(props: LobbyProps) {
           <span className="section-kicker">SALLE D’ATTENTE · {props.snapshot.room.visibility === 'private' ? 'PRIVÉE' : 'PUBLIQUE'}</span>
           <h2 id="lobby-title">{props.snapshot.room.name}</h2>
           <p>{props.snapshot.members.length} / {props.snapshot.room.max_players} joueurs · En attente des joueurs</p>
+          <RoomBadges playMode={props.snapshot.room.play_mode} isAdult={props.snapshot.room.is_adult} />
         </div>
         <div className="lobby-actions">
           {isHost && (
@@ -75,7 +78,7 @@ export function Lobby(props: LobbyProps) {
           <div className="lobby-game-list">
             {props.snapshot.room.game_ids.map((gameId) => {
               const game = gameCatalog.find((item) => item.id === gameId)
-              return <span key={gameId}>{game?.title ?? gameId}</span>
+              return <button key={gameId} type="button" aria-label={`Règles de ${game?.title ?? gameId}`} onClick={() => props.onShowRules(gameId)}>{game?.title ?? gameId}</button>
             })}
           </div>
         </div>

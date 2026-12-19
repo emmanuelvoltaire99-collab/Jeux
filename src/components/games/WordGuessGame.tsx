@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { getRoundSecret, runRoundAction } from '../../services/supabase/games'
+import { getRoundSecret, runRoundAction, sendWordClue } from '../../services/supabase/games'
 import { AnswerForm } from './AnswerForm'
+import { TextForm } from './TextForm'
+import { WordHints } from './WordHints'
 import { readList, readNumber, readText, type GameProps } from './gameProps'
 
 function SecretWord({ roundId }: { roundId: string }) {
@@ -33,9 +35,10 @@ function SecretWord({ roundId }: { roundId: string }) {
 }
 
 export function WordGuessGame(props: GameProps) {
-  const { round, members, currentMember, currentPlayer, isCurrentPlayer, isAction, onAction } = props
+  const { round, members, currentMember, currentPlayer, isCurrentPlayer, isOnline, isAction, onAction, onRefresh } = props
   const passesLeft = readNumber(round.round_data, 'passes_left')
   const solvedBy = readList(round.round_data, 'solved_by')
+  const clueCount = readList(round.round_data, 'clues').length
   const solvers = members.filter((member) => solvedBy.includes(member.id)).map((member) => member.nickname)
   const hasSolved = currentMember !== null && solvedBy.includes(currentMember.id)
   const isActive = round.status === 'active'
@@ -46,7 +49,19 @@ export function WordGuessGame(props: GameProps) {
       {isCurrentPlayer ? (
         <>
           <SecretWord key={`${round.id}-${passesLeft}`} roundId={round.id} />
-          <p className="role-note">Fais deviner ce mot à voix haute, sans le prononcer ni le traduire.</p>
+          <WordHints round={round} onRefresh={onRefresh} />
+          <p className="role-note">{isOnline ? 'Fais deviner ce mot par écrit' : 'Fais deviner ce mot à voix haute'}, sans le donner ni le traduire.</p>
+          {isActive && clueCount < 10 && (
+            <TextForm
+              key={`${passesLeft}-${clueCount}`}
+              label={isOnline ? 'Ton indice' : 'Indice écrit (facultatif)'}
+              placeholder="Décris sans nommer"
+              button="Envoyer l’indice"
+              maxLength={80}
+              isDisabled={isAction}
+              onSubmit={(text) => onAction(() => sendWordClue(round.id, text))}
+            />
+          )}
           {isActive && (
             <div className="choice-action-list">
               <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => runRoundAction('confirm_word_found', round.id))}>Mot trouvé</button>
@@ -57,6 +72,7 @@ export function WordGuessGame(props: GameProps) {
       ) : (
         <>
           <p className="role-note">{currentPlayer?.nickname ?? 'Le présentateur'} te fait deviner un mot.</p>
+          <WordHints round={round} onRefresh={onRefresh} />
           {hasSolved
             ? <p className="success-note">Bravo, c’est le bon mot. Garde-le pour toi !</p>
             : <AnswerForm key={passesLeft} {...props} label="Ta proposition" placeholder="Écris le mot" />}

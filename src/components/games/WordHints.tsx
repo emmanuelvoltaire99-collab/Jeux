@@ -1,0 +1,62 @@
+import { useEffect } from 'react'
+import { Lightbulb } from 'lucide-react'
+import { runRoundAction, type PublicGameRoundRow } from '../../services/supabase/games'
+import { readField, readList, readText } from './gameProps'
+import { useSecondsLeft } from './useSecondsLeft'
+
+const separators = ' -’\''
+
+/** Demande l'indice à l'heure prévue. Le serveur refuse de le donner en avance. */
+function NextHint({ roundId, at, onRefresh }: { roundId: string, at: string, onRefresh: () => void }) {
+  const secondsLeft = useSecondsLeft(at)
+  const isDue = secondsLeft === 0
+
+  useEffect(() => {
+    if (!isDue) return
+    const ask = () => runRoundAction('reveal_word_hint', roundId).catch(() => undefined)
+    // Décalage aléatoire : à 30 joueurs, un seul appel suffit le plus souvent.
+    const first = window.setTimeout(() => void ask(), 100 + Math.random() * 500)
+    // Toujours rien : le temps réel a pu manquer l'indice, on recharge la manche.
+    const retry = window.setInterval(() => void ask().then(onRefresh), 2000)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(retry)
+    }
+  }, [isDue, roundId, onRefresh])
+
+  if (secondsLeft === null) return null
+  return <span>{isDue ? 'Nouvel indice…' : `Prochain indice dans ${secondsLeft} s`}</span>
+}
+
+export function WordHints({ round, onRefresh }: { round: PublicGameRoundRow, onRefresh: () => void }) {
+  const times = readList(round.round_data, 'hint_times')
+  const clues = readList(round.round_data, 'clues')
+  const published = readField(round.round_data, 'hints')
+  const hints = Array.isArray(published) ? published : []
+  const mask = hints.filter((hint) => readText(hint, 'kind') === 'mask').map((hint) => readText(hint, 'text')).at(-1)
+  const automaticClues = hints.filter((hint) => readText(hint, 'kind') === 'clue').map((hint) => readText(hint, 'text'))
+  const nextAt = times[hints.length]
+
+  if (times.length === 0 && clues.length === 0) return null
+
+  return (
+    <section className="word-hints" aria-label="Indices">
+      <header>
+        <strong><Lightbulb size={15} aria-hidden="true" /> Indices {hints.length} / {times.length}</strong>
+        {round.status === 'active' && nextAt && <NextHint key={nextAt} roundId={round.id} at={nextAt} onRefresh={onRefresh} />}
+      </header>
+      {mask && (
+        <p className="word-mask" aria-label={`${[...mask].filter((letter) => !separators.includes(letter)).length} lettres : ${[...mask].map((letter) => letter === '_' ? 'inconnue' : letter).join(', ')}`}>
+          {[...mask].map((letter, index) => (
+            <span key={index} className={separators.includes(letter) ? 'is-separator' : undefined}>{letter === '_' ? '' : letter}</span>
+          ))}
+        </p>
+      )}
+      <ul role="log">
+        {automaticClues.map((clue) => <li key={clue}>{clue}</li>)}
+        {clues.map((clue, index) => <li key={index} className="is-presenter">{clue}</li>)}
+      </ul>
+      {!mask && clues.length === 0 && <p>Les indices arrivent avec le temps : nombre de lettres, description, puis lettres du mot.</p>}
+    </section>
+  )
+}

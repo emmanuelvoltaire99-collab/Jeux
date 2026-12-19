@@ -14,6 +14,8 @@ export interface CreateRoomInput {
   maxPlayers: number
   gameIds: string[]
   nickname: string
+  playMode: RoomRow['play_mode']
+  isAdult: boolean
 }
 
 export interface PublicRoom {
@@ -23,6 +25,13 @@ export interface PublicRoom {
   member_count: number
   host_nickname: string
   created_at: string
+  play_mode: RoomRow['play_mode']
+  is_adult: boolean
+}
+
+/** Vrai si la salle attend une confirmation de majorité (voir join_room_internal). */
+export function isAdultConfirmationError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'PJ018'
 }
 
 async function loadRoom(roomId: string): Promise<RoomSnapshot> {
@@ -30,7 +39,7 @@ async function loadRoom(roomId: string): Promise<RoomSnapshot> {
   const [roomResult, memberResult] = await Promise.all([
     supabase
       .from('rooms')
-      .select('id,host_id,name,visibility,status,max_players,game_ids,created_at,started_at,finished_at')
+      .select('id,host_id,name,visibility,status,max_players,game_ids,play_mode,is_adult,created_at,started_at,finished_at')
       .eq('id', roomId)
       .single(),
     supabase
@@ -65,6 +74,8 @@ export async function createRoom(
     p_game_ids: input.gameIds,
     p_nickname: input.nickname.trim(),
     p_avatar_key: 'moon',
+    p_play_mode: input.playMode,
+    p_is_adult: input.isAdult,
   })
 
   if (error) throw error
@@ -80,6 +91,7 @@ export async function createRoom(
 export async function joinRoomByCode(
   code: string,
   nickname: string,
+  isAdultConfirmed: boolean,
 ): Promise<RoomSnapshot> {
   await ensureAnonymousSession()
   const supabase = getSupabaseClient()
@@ -87,6 +99,7 @@ export async function joinRoomByCode(
     p_code: code.trim().toUpperCase(),
     p_nickname: nickname.trim(),
     p_avatar_key: 'moon',
+    p_adult_confirmed: isAdultConfirmed,
   })
 
   if (error) throw error
@@ -99,6 +112,7 @@ export async function joinRoomByCode(
 export async function joinPublicRoom(
   roomId: string,
   nickname: string,
+  isAdultConfirmed: boolean,
 ): Promise<RoomSnapshot> {
   await ensureAnonymousSession()
   const supabase = getSupabaseClient()
@@ -106,6 +120,7 @@ export async function joinPublicRoom(
     p_room_id: roomId,
     p_nickname: nickname.trim(),
     p_avatar_key: 'moon',
+    p_adult_confirmed: isAdultConfirmed,
   })
 
   if (error) throw error

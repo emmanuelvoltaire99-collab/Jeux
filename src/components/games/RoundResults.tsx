@@ -3,6 +3,7 @@ import { getLabel, truthOrDareChoices, wheelCategories } from '../../data/gameOp
 import type { RoomMemberRow } from '../../services/supabase/database.types'
 import { getRoundResults, type PublicGameRoundRow, type RoundResultsData } from '../../services/supabase/games'
 import { finalStage } from '../../services/supabase/photos'
+import { ResponseList } from './ChallengeResponses'
 import { RoundPhoto } from './RoundPhoto'
 import { readField, readText } from './gameProps'
 
@@ -13,6 +14,7 @@ type RoundResultsProps = {
   round: PublicGameRoundRow
   gameId: string
   currentPlayer: RoomMemberRow | null
+  members: RoomMemberRow[]
 }
 
 function Solution({ gameId, secret }: { gameId: string, secret: RoundResultsData['round']['secret_data'] }) {
@@ -23,7 +25,7 @@ function Solution({ gameId, secret }: { gameId: string, secret: RoundResultsData
 }
 
 /** Action ou Vérité et La Roue : tout est déjà public, il n'y a rien à charger. */
-function ChallengeSummary({ round, currentPlayer }: Pick<RoundResultsProps, 'round' | 'currentPlayer'>) {
+function ChallengeSummary({ round, currentPlayer, members }: RoundResultsProps) {
   const name = currentPlayer?.nickname ?? 'Le joueur désigné'
   const label = getLabel(wheelCategories, readText(round.round_data, 'category'))
     ?? getLabel(truthOrDareChoices, readText(round.round_data, 'choice'))
@@ -33,6 +35,7 @@ function ChallengeSummary({ round, currentPlayer }: Pick<RoundResultsProps, 'rou
       {readField(round.round_data, 'passed')
         ? <p>{name} a passé son tour.</p>
         : <p>{name}{label ? ` · ${label}` : ''} : <strong>{readText(round.round_data, 'text')}</strong></p>}
+      <ResponseList round={round} members={members} />
     </div>
   )
 }

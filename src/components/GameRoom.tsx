@@ -1,4 +1,5 @@
 import { useEffect, type ComponentType } from 'react'
+import { BookOpen } from 'lucide-react'
 import type { RoomSnapshot } from '../services/supabase/rooms'
 import {
   finishGame,
@@ -13,6 +14,7 @@ import {
 import { deletePhotos } from '../services/supabase/photos'
 import { gameCatalog } from '../data/gameCatalog'
 import { contentLevels, getLabel } from '../data/gameOptions'
+import { RoomBadges } from './RoomBadges'
 import { CustomContent } from './CustomContent'
 import { GameSetup } from './GameSetup'
 import { readField, readList, readText, type GameProps, type RunAction } from './games/gameProps'
@@ -34,7 +36,9 @@ export type GameRoomProps = {
   error: string
   isAction: boolean
   onAction: RunAction
+  onRefresh: () => void
   onLeave: () => void
+  onShowRules: (gameId: string) => void
 }
 
 const gameViews: Record<string, ComponentType<GameProps>> = {
@@ -61,7 +65,7 @@ const roundStatusLabels = {
   skipped: 'Passée',
 }
 
-export function GameRoom({ room, snapshot, error, isAction, onAction, onLeave }: GameRoomProps) {
+export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh, onLeave, onShowRules }: GameRoomProps) {
   const roomId = room.room.id
   const isHost = room.room.host_id === room.currentUserId
   const isFinished = snapshot.session.status === 'finished'
@@ -79,9 +83,10 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onLeave }:
   const currentPlayer = room.members.find((member) => member.id === round?.current_player_id) ?? null
   const isCurrentPlayer = currentPlayer !== null && currentPlayer.id === currentMember?.id
   const prompt = readText(round?.round_data, 'prompt')
+  const level = readText(round?.round_data, 'level')
   const detail = gameId === 'word-guess'
     ? readText(round?.round_data, 'category')
-    : getLabel(contentLevels, readText(round?.round_data, 'level'))
+    : level === 'adult' ? 'Version adulte' : getLabel(contentLevels, level)
   const endsAt = round?.status === 'active' ? readText(round.round_data, 'ends_at') : null
   const isChallenge = challengeGames.includes(gameId)
   const isChallengePlayed = readText(round?.round_data, 'text') !== null || Boolean(readField(round?.round_data, 'passed'))
@@ -107,8 +112,10 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onLeave }:
         <div>
           <span className="section-kicker">{room.room.name}</span>
           <h2>{title}</h2>
+          <RoomBadges playMode={room.room.play_mode} isAdult={room.room.is_adult} />
         </div>
         <div className="game-room-actions">
+          {activeGame && !isFinished && <button className="leave-button" type="button" onClick={() => onShowRules(gameId)}><BookOpen size={15} aria-hidden="true" /> Règles</button>}
           {isHost && !isFinished && <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => finishSession(snapshot.session.id))}>Terminer la session</button>}
           <button className="leave-button" type="button" onClick={onLeave}>Quitter</button>
         </div>
@@ -122,7 +129,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onLeave }:
         <div className="game-selection">
           <h3>{pendingGames.length > 0 ? 'Choisis le prochain jeu' : 'Tous les jeux sont terminés'}</h3>
           {pendingGames.length > 0 && (isHost
-            ? <GameSetup games={pendingGames} isAction={isAction} onAction={onAction} />
+            ? <GameSetup games={pendingGames} isAdult={room.room.is_adult} isAction={isAction} onAction={onAction} />
             : <p className="role-note">L’hôte choisit le prochain jeu.</p>)}
           <CustomContent room={room} gameIds={pendingGames.map((game) => game.game_id)} />
         </div>
@@ -150,10 +157,12 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onLeave }:
               currentPlayer={currentPlayer}
               isCurrentPlayer={isCurrentPlayer}
               isHost={isHost}
+              isOnline={room.room.play_mode === 'online'}
               myAnswer={snapshot.answers.find((answer) => answer.round_id === round.id && answer.member_id === currentMember?.id) ?? null}
               myVote={snapshot.votes.find((vote) => vote.round_id === round.id && vote.voter_member_id === currentMember?.id) ?? null}
               isAction={isAction}
               onAction={onAction}
+              onRefresh={onRefresh}
             />
           )}
 
@@ -164,7 +173,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onLeave }:
             />
           )}
           {round?.status === 'locked' && !isHost && <p className="role-note">Les réponses sont verrouillées. L’hôte va les révéler.</p>}
-          {round?.status === 'revealed' && <RoundResults key={round.id} roomId={roomId} round={round} gameId={gameId} currentPlayer={currentPlayer} />}
+          {round?.status === 'revealed' && <RoundResults key={round.id} roomId={roomId} round={round} gameId={gameId} currentPlayer={currentPlayer} members={room.members} />}
 
           <div className="round-actions">
             {round?.status === 'active' && !isChallenge && (isHost || (isCurrentPlayer && gameId === 'photo-mystery')) && (

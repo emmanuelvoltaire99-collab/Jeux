@@ -15,6 +15,8 @@ export type RoomRow = {
   status: 'waiting' | 'starting' | 'playing' | 'voting' | 'revealing' | 'finished'
   max_players: number
   game_ids: string[]
+  play_mode: 'in_person' | 'online'
+  is_adult: boolean
   created_at: string
   started_at: string | null
   finished_at: string | null
@@ -80,6 +82,8 @@ export type GameContentRow = {
   payload: Json
   approval_status: 'pending' | 'approved' | 'rejected'
   is_active: boolean
+  modes: string[]
+  is_adult: boolean
   created_at: string
   updated_at: string
 }
@@ -131,6 +135,8 @@ export interface Database {
           p_game_ids: string[]
           p_nickname: string
           p_avatar_key?: string
+          p_play_mode?: 'in_person' | 'online'
+          p_is_adult?: boolean
         }
         Returns: { room_id: string; join_code: string }[]
       }
@@ -139,6 +145,7 @@ export interface Database {
           p_code: string
           p_nickname: string
           p_avatar_key?: string
+          p_adult_confirmed?: boolean
         }
         Returns: string | null
       }
@@ -147,6 +154,7 @@ export interface Database {
           p_room_id: string
           p_nickname: string
           p_avatar_key?: string
+          p_adult_confirmed?: boolean
         }
         Returns: string
       }
@@ -159,6 +167,8 @@ export interface Database {
           member_count: number
           host_nickname: string
           created_at: string
+          play_mode: 'in_person' | 'online'
+          is_adult: boolean
         }[]
       }
       leave_room: {
@@ -222,6 +232,18 @@ export interface Database {
       }
       confirm_word_found: {
         Args: { p_round_id: string }
+        Returns: undefined
+      }
+      reveal_word_hint: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
+      send_word_clue: {
+        Args: { p_round_id: string, p_text: string }
+        Returns: undefined
+      }
+      submit_challenge_response: {
+        Args: { p_round_id: string, p_text: string }
         Returns: undefined
       }
       play_clip: {

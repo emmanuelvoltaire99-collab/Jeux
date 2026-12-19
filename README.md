@@ -56,10 +56,28 @@ supabase db push
 - Roue, remplacements, passages et rotation des joueurs arbitrés côté serveur.
 - Photos dans le bucket privé `round-photos` : les règles d’accès suivent
   l’étape de dévoilement, l’original n’est lisible qu’après la révélation.
-- Changements PostgreSQL publiés via Supabase Realtime, sans les secrets.
+- Changements PostgreSQL publiés via Supabase Realtime, sans les secrets. Une
+  relecture toutes les 8 secondes rattrape un événement perdu.
 
 Les appels sensibles passent par des fonctions SQL `SECURITY DEFINER` avec un
 `search_path` fixe et des droits d’exécution réduits.
+
+## Navigation
+
+L’accueil (`#/`) et la salle (`#/salle`) sont deux pages distinctes. Elles
+utilisent le fragment de l’adresse : aucune règle de redirection n’est requise
+chez l’hébergeur. Un rechargement sur `#/salle` ramène dans la partie en cours.
+
+## Mode de jeu et version adulte
+
+À la création, l’hôte fixe deux réglages, valables pour tous les jeux de la salle :
+
+- **Physique et en ligne** (`in_person`) ou **Uniquement en ligne** (`online`).
+  Les contenus déclarent les modes où ils conviennent (`game_content.modes`). À
+  distance, les vérités et les défis se relèvent par écrit.
+- **Version adulte (18+)** : les contenus osés (`game_content.is_adult`) passent en
+  premier. Le serveur refuse l’entrée tant que le joueur n’a pas déclaré avoir
+  18 ans ou plus (code d’erreur `PJ018`). Cette déclaration n’est pas vérifiée.
 
 ## Jeux
 
@@ -67,6 +85,9 @@ Les huit jeux sont jouables, de 1 à 5 manches, sans score ni classement. L’h�
 choisit chaque jeu et ses réglages. Les joueurs peuvent ajouter leurs propres
 questions et défis, sauf pour les jeux à secret. « Devine la chanson » joue par
 synthèse des mélodies du domaine public : aucun fichier audio n’est distribué.
+
+Dans « Devine le mot », cinq indices paraissent à 15, 35, 50, 65 et 80 % du temps.
+Seuls leurs horaires sont publics : le serveur refuse de livrer un indice en avance.
 
 Restent à faire : la modération automatique des contenus, des tests automatisés
 dans le dépôt et l’effacement des photos d’un présentateur qui quitte la salle

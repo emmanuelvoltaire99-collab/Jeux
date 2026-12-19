@@ -1,8 +1,10 @@
 import { truthOrDareChoices, getLabel } from '../../data/gameOptions'
 import { drawTruthOrDare, runRoundAction } from '../../services/supabase/games'
+import { ChallengeResponses } from './ChallengeResponses'
 import { readField, readNumber, readText, type GameProps } from './gameProps'
 
-export function TruthOrDareGame({ round, currentPlayer, isCurrentPlayer, isAction, onAction }: GameProps) {
+export function TruthOrDareGame(props: GameProps) {
+  const { round, currentPlayer, isCurrentPlayer, isAction, onAction } = props
   const playerName = currentPlayer?.nickname ?? 'Le joueur désigné'
   const choice = readText(round.round_data, 'choice')
   const text = readText(round.round_data, 'text')
@@ -31,6 +33,7 @@ export function TruthOrDareGame({ round, currentPlayer, isCurrentPlayer, isActio
     <>
       <p className="role-note">{isCurrentPlayer ? 'Tu as choisi' : `${playerName} a choisi`} : <strong>{getLabel(truthOrDareChoices, choice)}</strong></p>
       <h3 className="round-prompt" role="status">{text}</h3>
+      <ChallengeResponses key={text} {...props} />
       {isCurrentPlayer && (
         <div className="choice-action-list">
           <button className="leave-button" type="button" disabled={isAction || replacementsLeft < 1} onClick={() => onAction(() => drawTruthOrDare(round.id, choice === 'truth' ? 'truth' : 'dare'))}>Remplacer ({replacementsLeft})</button>

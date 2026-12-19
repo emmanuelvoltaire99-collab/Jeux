@@ -1,11 +1,17 @@
 export type Option = { id: string, label: string }
 
+export const playModes: Option[] = [
+  { id: 'in_person', label: 'Physique et en ligne' },
+  { id: 'online', label: 'Uniquement en ligne' },
+]
+
 export const wheelCategories: Option[] = [
   { id: 'action', label: 'Action' },
   { id: 'truth', label: 'Vérité' },
   { id: 'imitation', label: 'Imitation' },
   { id: 'question', label: 'Question' },
   { id: 'group', label: 'Défi collectif' },
+  { id: 'duel', label: 'Duel' },
 ]
 
 export const contentLevels: Option[] = [

@@ -13,10 +13,14 @@ export type GameProps = {
   currentPlayer: RoomMemberRow | null
   isCurrentPlayer: boolean
   isHost: boolean
+  /** Salle « uniquement en ligne » : tout se joue par écrit. */
+  isOnline: boolean
   myAnswer: GameAnswerRow | null
   myVote: GameVoteRow | null
   isAction: boolean
   onAction: RunAction
+  /** Recharge la partie sans rien modifier. */
+  onRefresh: () => void
 }
 
 export function readField(data: Json | undefined, key: string): Json | undefined {

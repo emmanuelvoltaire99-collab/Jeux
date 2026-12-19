@@ -55,3 +55,25 @@ export function playMelody(melody: string, tempo: number, delay: number): () => 
   }
   return () => output.disconnect()
 }
+
+/** Cliquetis de La Roue, de plus en plus espacés. Muet tant que le son n'est pas activé. */
+export function playWheelTicks(duration: number): () => void {
+  if (!context || context.state !== 'running' || duration < 1) return () => undefined
+  const output = context.createGain()
+  output.gain.value = 0.12
+  output.connect(context.destination)
+  const tickCount = 36
+  for (let index = 0; index < tickCount; index += 1) {
+    const at = context.currentTime + duration * (1 - (1 - index / tickCount) ** (1 / 3))
+    const oscillator = context.createOscillator()
+    const envelope = context.createGain()
+    oscillator.type = 'square'
+    oscillator.frequency.value = 900
+    envelope.gain.setValueAtTime(1, at)
+    envelope.gain.exponentialRampToValueAtTime(0.0001, at + 0.03)
+    oscillator.connect(envelope).connect(output)
+    oscillator.start(at)
+    oscillator.stop(at + 0.03)
+  }
+  return () => output.disconnect()
+}

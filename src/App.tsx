@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
   Check,
-  ChevronRight,
   Gamepad2,
+  House,
   Moon,
-  MoonStar,
   Plus,
   Sparkles,
   Sun,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react'
 import {
   createRoom,
+  isAdultConfirmationError,
   joinPublicRoom,
   joinRoomByCode,
   leaveRoom,
@@ -33,7 +33,12 @@ import {
   subscribeToGameRoom,
   type GameSnapshot,
 } from './services/supabase/games'
+import { keepInSync } from './services/resync'
 import { getInviteLink, getJoinCodeProblem, normalizeJoinCode, takeInviteCode } from './joinCode'
+import { goTo, useRoute } from './route'
+import { playModes } from './data/gameOptions'
+import type { RoomRow } from './services/supabase/database.types'
+import { HomePage } from './components/HomePage'
 import { Lobby } from './components/Lobby'
 import { GameRoom } from './components/GameRoom'
 import './App.css'
@@ -52,6 +57,11 @@ function getErrorMessage(error: unknown): string {
     return error.message
   }
   return 'Une erreur inattendue est survenue. Réessaie.'
+}
+
+const playModeHints: Record<string, string> = {
+  in_person: 'Vous êtes réunis : défis à voix haute, en mouvement et entre voisins',
+  online: 'Chacun chez soi : questions et défis à relever par écrit',
 }
 
 /** De 2 à 30 joueurs, comme la contrainte de la base. */
@@ -82,12 +92,18 @@ function saveRoom(room: SavedRoom | null) {
 const inviteCode = takeInviteCode()
 
 function App() {
+  const route = useRoute()
+  const [isRestoring, setIsRestoring] = useState(() => readSavedRoom() !== null)
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [modal, setModal] = useState<ModalType>(inviteCode ? 'join' : null)
   const [roomName, setRoomName] = useState('')
   const [nickname, setNickname] = useState(() => window.localStorage.getItem('pyjama-party-nickname') ?? '')
   const [joinCodeInput, setJoinCodeInput] = useState(inviteCode)
   const [visibility, setVisibility] = useState<RoomVisibility>('private')
+  const [playMode, setPlayMode] = useState<RoomRow['play_mode']>('in_person')
+  const [isAdult, setIsAdult] = useState(false)
+  const [needsAdultConfirmation, setNeedsAdultConfirmation] = useState(false)
+  const [isAdultConfirmed, setIsAdultConfirmed] = useState(false)
   const [maxPlayers, setMaxPlayers] = useState(8)
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([
     'photo-mystery',
@@ -114,7 +130,9 @@ function App() {
     document.documentElement.dataset.theme = theme
   }, [theme])
 
+  // Les parties publiques sont relues à chaque retour sur l'accueil.
   useEffect(() => {
+    if (route !== 'home') return
     let active = true
     void listPublicRooms()
       .then((rooms) => {
@@ -130,7 +148,7 @@ function App() {
     return () => {
       active = false
     }
-  }, [])
+  }, [route])
 
   const activeRoomId = roomSnapshot?.room.id
 
@@ -160,11 +178,23 @@ function App() {
       .catch((error: unknown) => {
         if (active) setHomeError(getErrorMessage(error))
       })
+      .finally(() => {
+        if (active) setIsRestoring(false)
+      })
 
     return () => {
       active = false
     }
   }, [])
+
+  // La page de la salle n'a de sens que pour un joueur présent dans une salle.
+  useEffect(() => {
+    if (route === 'room' && !isRestoring && !activeRoomId) goTo('home', { replace: true })
+  }, [route, isRestoring, activeRoomId])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [route])
 
   // Ignore les réponses obsolètes quand plusieurs chargements se chevauchent.
   const loadSequence = useRef(0)
@@ -174,6 +204,10 @@ function App() {
     const snapshot = await loadGameSnapshot(targetSessionId)
     if (sequence === loadSequence.current) setGameSnapshot(snapshot)
   }, [])
+
+  const refreshCurrentGame = useCallback(() => {
+    if (sessionId) void refreshGame(sessionId).catch(() => undefined)
+  }, [sessionId, refreshGame])
 
   useEffect(() => {
     if (!sessionId) return
@@ -194,18 +228,20 @@ function App() {
     }
     refresh()
     const unsubscribe = subscribeToGameRoom(sessionId, scheduleRefresh, setRoomError)
+    const stopSync = keepInSync(refreshCurrentGame)
 
     return () => {
       active = false
       window.clearTimeout(timer)
+      stopSync()
       unsubscribe()
     }
-  }, [sessionId, refreshGame])
+  }, [sessionId, refreshGame, refreshCurrentGame])
 
   useEffect(() => {
     if (!activeRoomId) return
     let active = true
-    const refresh = async () => {
+    const refresh = async (isQuiet = false) => {
       try {
         const updatedRoom = await refreshRoom(activeRoomId)
         if (!active) return
@@ -214,13 +250,15 @@ function App() {
         const activeSessionId = await getActiveSessionId(activeRoomId)
         if (active && activeSessionId) setSessionId(activeSessionId)
       } catch (error: unknown) {
-        if (active) setRoomError(getErrorMessage(error))
+        if (active && !isQuiet) setRoomError(getErrorMessage(error))
       }
     }
     const unsubscribe = subscribeToRoom(activeRoomId, () => void refresh(), setRoomError)
+    const stopSync = keepInSync(() => void refresh(true))
 
     return () => {
       active = false
+      stopSync()
       unsubscribe()
     }
   }, [activeRoomId])
@@ -248,21 +286,23 @@ function App() {
     setHomeError('')
     saveRoom({ roomId: snapshot.room.id, joinCode: code })
     setModal(null)
-    window.scrollTo({ top: 0 })
+    goTo('room')
   }
 
   function openModal(nextModal: ModalType) {
     setFormError('')
     setSelectedPublicRoom(null)
+    setNeedsAdultConfirmation(false)
+    setIsAdultConfirmed(false)
     if (nextModal !== 'game') setSelectedGame(null)
     setModal(nextModal)
   }
 
-  function openGameDetails(game: GameDefinition) {
+  function openRules(gameId: string) {
+    const game = gameCatalog.find((item) => item.id === gameId)
+    if (!game) return
+    openModal('game')
     setSelectedGame(game)
-    setFormError('')
-    setSelectedPublicRoom(null)
-    setModal('game')
   }
 
   function toggleGame(gameId: string) {
@@ -289,9 +329,10 @@ function App() {
         maxPlayers,
         gameIds: selectedGameIds,
         nickname,
+        playMode,
+        isAdult,
       })
       enterRoom(created.snapshot, created.joinCode)
-      void listPublicRooms().then(setPublicRooms).catch((error: unknown) => setPublicRoomsError(getErrorMessage(error)))
     } catch (error: unknown) {
       setFormError(getErrorMessage(error))
     } finally {
@@ -310,11 +351,11 @@ function App() {
     setIsSubmitting(true)
     try {
       const joined = selectedPublicRoom
-        ? await joinPublicRoom(selectedPublicRoom.id, nickname)
-        : await joinRoomByCode(joinCodeInput, nickname)
+        ? await joinPublicRoom(selectedPublicRoom.id, nickname, isAdultConfirmed)
+        : await joinRoomByCode(joinCodeInput, nickname, isAdultConfirmed)
       enterRoom(joined, selectedPublicRoom ? null : joinCodeInput)
-      void listPublicRooms().then(setPublicRooms).catch((error: unknown) => setPublicRoomsError(getErrorMessage(error)))
     } catch (error: unknown) {
+      if (isAdultConfirmationError(error)) setNeedsAdultConfirmation(true)
       setFormError(getErrorMessage(error))
     } finally {
       setIsSubmitting(false)
@@ -350,11 +391,10 @@ function App() {
       setRoomSnapshot(null)
       setJoinCode(null)
       saveRoom(null)
+      goTo('home', { replace: true })
     } catch (error: unknown) {
       setRoomError(getErrorMessage(error))
-      return
     }
-    void listPublicRooms().then(setPublicRooms).catch((error: unknown) => setPublicRoomsError(getErrorMessage(error)))
   }
 
   async function handleStartRoom() {
@@ -386,7 +426,8 @@ function App() {
     }
   }
 
-  function scrollToTop() {
+  function showHome() {
+    goTo('home')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -402,7 +443,7 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <button className="brand" type="button" aria-label="Accueil PYJAMA PARTY" onClick={scrollToTop}>
+        <button className="brand" type="button" aria-label="Accueil PYJAMA PARTY" onClick={showHome}>
           <img
             className="brand-logo"
             src={theme === 'dark' ? '/logo/logo-white.png' : '/logo/logo-primary.png'}
@@ -420,7 +461,9 @@ function App() {
       </header>
 
       <main>
-        {roomSnapshot && roomSnapshot.room.status === 'waiting' && (
+        {route === 'room' && !roomSnapshot && <p className="room-message" role="status">Retour dans ta salle…</p>}
+
+        {route === 'room' && roomSnapshot?.room.status === 'waiting' && (
           <Lobby
             snapshot={roomSnapshot}
             joinCode={joinCode}
@@ -430,120 +473,52 @@ function App() {
             onRoundCountChange={setRoundCount}
             onStart={() => void handleStartRoom()}
             onLeave={() => void handleLeaveRoom()}
+            onShowRules={openRules}
             onCopyCode={() => joinCode && void copyToClipboard(joinCode, 'Code copié dans le presse-papiers.')}
             onCopyLink={() => joinCode && void copyToClipboard(getInviteLink(joinCode), 'Lien d’invitation copié dans le presse-papiers.')}
           />
         )}
 
-        {roomSnapshot && roomSnapshot.room.status !== 'waiting' && gameSnapshot && (
+        {route === 'room' && roomSnapshot && roomSnapshot.room.status !== 'waiting' && gameSnapshot && (
           <GameRoom
             room={roomSnapshot}
             snapshot={gameSnapshot}
             error={roomError}
             isAction={isGameAction}
             onAction={(action) => void runGameAction(action)}
+            onRefresh={refreshCurrentGame}
+            onShowRules={openRules}
             onLeave={() => void handleLeaveRoom()}
           />
         )}
 
-        {roomSnapshot && roomSnapshot.room.status !== 'waiting' && !gameSnapshot && (
+        {route === 'room' && roomSnapshot && roomSnapshot.room.status !== 'waiting' && !gameSnapshot && (
           <section className="lobby-panel"><h2>Connexion à la salle de jeu…</h2><p className="room-message" role="status">{roomError || 'Chargement de la session active.'}</p><button className="leave-button" type="button" onClick={() => void handleLeaveRoom()}>Quitter</button></section>
         )}
 
-        {!roomSnapshot && homeError && <p className="room-message" role="alert">{homeError}</p>}
-
-        {!roomSnapshot && <section className="hero-section">
-          <div className="hero-copy">
-            <span className="eyebrow"><span /> Ta soirée commence ici</span>
-            <h1>Play together.<br /><em>Laugh together.</em></h1>
-            <p>Réunis tes amis autour de jeux multijoueurs en ligne, lance une partie sur mobile et crée des souvenirs ensemble.</p>
-            <div className="hero-actions">
-              <button className="primary-button" type="button" onClick={() => openModal('create')}><Plus size={20} /> Créer une partie</button>
-              <button className="secondary-button" type="button" onClick={() => openModal('join')}><ArrowRight size={19} /> Rejoindre une partie</button>
-            </div>
-          </div>
-          <div className="hero-art" aria-hidden="true">
-            <div className="orbit orbit-one" />
-            <div className="orbit orbit-two" />
-            <div className="art-card card-main"><div className="art-moon"><MoonStar size={26} /></div><span>SOIRÉE</span><strong>{gameCatalog.length} jeux</strong></div>
-            <div className="art-card card-float"><span>♪</span></div>
-            <div className="art-card card-small"><UsersRound size={23} /></div>
-          </div>
-        </section>}
-
-        <section className="games-section" id="games" aria-labelledby="games-title">
-          <div className="section-heading">
-            <div><span className="section-kicker">EXPLORE</span><h2 id="games-title">Des jeux pour ta soirée</h2></div>
-          </div>
-          <div className="games-grid">
-            {gameCatalog.map((game) => (
-              <button className="game-card" key={game.id} type="button" onClick={() => openGameDetails(game)} aria-label={`Découvrir ${game.title}`}>
-                <div className="game-illustration">
-                  <img
-                    src={game.image}
-                    alt={`Illustration du jeu ${game.title}`}
-                    width="768"
-                    height="768"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-                <div className="game-meta">
-                  <span>{game.category}</span>
-                  <h3>{game.title}</h3>
-                  <p>{game.description}</p>
-                  <small>{game.players}</small>
-                </div>
-                <ChevronRight className="game-arrow" size={18} />
-                <span className="discover-label">Découvrir</span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {!roomSnapshot && <section className="public-section" aria-labelledby="public-title">
-          <div className="section-heading"><div><span className="section-kicker">PARTIES PUBLIQUES</span><h2 id="public-title">Retrouve du monde</h2></div></div>
-          {publicRoomsError ? (
-            <div className="public-empty public-error" role="status">
-              <div className="empty-icon"><UsersRound size={23} /></div>
-              <div><h3>Les parties publiques ne sont pas disponibles</h3><p>{publicRoomsError}</p></div>
-            </div>
-          ) : publicRooms.length === 0 ? (
-            <div className="public-empty">
-              <div className="empty-icon"><UsersRound size={23} /></div>
-              <div><h3>Aucune partie publique pour le moment</h3><p>Les parties apparaîtront ici dès qu’elles seront ouvertes.</p></div>
-            </div>
-          ) : (
-            <div className="public-room-list">
-              {publicRooms.map((room) => (
-                <article className="public-room-card" key={room.id}>
-                  <div className="empty-icon"><UsersRound size={22} /></div>
-                  <div className="public-room-info">
-                    <h3>{room.name}</h3>
-                    <p>Avec {room.host_nickname} · {room.member_count}/{room.max_players} joueurs</p>
-                  </div>
-                  <button
-                    className="join-public-button"
-                    type="button"
-                    disabled={room.member_count >= room.max_players}
-                    onClick={() => {
-                      setSelectedPublicRoom(room)
-                      setFormError('')
-                      setModal('join')
-                    }}
-                  >
-                    {room.member_count >= room.max_players ? 'Complète' : 'Rejoindre'}
-                  </button>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>}
+        {route === 'home' && (
+          <HomePage
+            activeRoomName={roomSnapshot?.room.name ?? null}
+            error={homeError}
+            publicRooms={publicRooms}
+            publicRoomsError={publicRoomsError}
+            onCreate={() => openModal('create')}
+            onJoin={() => openModal('join')}
+            onJoinPublicRoom={(room) => {
+              openModal('join')
+              setSelectedPublicRoom(room)
+            }}
+            onReturnToRoom={() => goTo('room')}
+            onShowRules={openRules}
+          />
+        )}
       </main>
 
       <nav className="mobile-nav" aria-label="Navigation mobile">
-        <button className="active" type="button" onClick={scrollToTop}><Gamepad2 size={20} /><span>Accueil</span></button>
-        <button type="button" disabled={roomSnapshot !== null} onClick={() => openModal('create')}><Plus size={20} /><span>Créer</span></button>
+        <button className={route === 'home' ? 'active' : undefined} type="button" onClick={showHome}><House size={20} /><span>Accueil</span></button>
+        {roomSnapshot
+          ? <button className={route === 'room' ? 'active' : undefined} type="button" onClick={() => goTo('room')}><Gamepad2 size={20} /><span>Salle</span></button>
+          : <button type="button" onClick={() => openModal('create')}><Plus size={20} /><span>Créer</span></button>}
         <button type="button" onClick={() => openModal('profile')}><UserRound size={20} /><span>Profil</span></button>
       </nav>
 
@@ -563,6 +538,13 @@ function App() {
                   <label className="choice-card"><input type="radio" name="visibility" value="private" checked={visibility === 'private'} onChange={() => setVisibility('private')} /><span>Privée<small>Sur invitation ou avec le code</small></span></label>
                   <label className="choice-card"><input type="radio" name="visibility" value="public" checked={visibility === 'public'} onChange={() => setVisibility('public')} /><span>Publique<small>Visible dans la liste des parties</small></span></label>
                 </fieldset>
+                <fieldset className="choice-fieldset">
+                  <legend>Comment jouez-vous ?</legend>
+                  {playModes.map((mode) => (
+                    <label className="choice-card" key={mode.id}><input type="radio" name="play-mode" value={mode.id} checked={playMode === mode.id} onChange={() => setPlayMode(mode.id as RoomRow['play_mode'])} /><span>{mode.label}<small>{playModeHints[mode.id]}</small></span></label>
+                  ))}
+                </fieldset>
+                <label className="choice-card adult-choice"><input type="checkbox" checked={isAdult} onChange={(event) => setIsAdult(event.target.checked)} /><span>Version adulte (18+)<small>Contenu plus osé. Je confirme que tous les joueurs ont 18 ans ou plus.</small></span></label>
                 <label>Nombre maximum de joueurs
                   <select value={maxPlayers} onChange={(event) => setMaxPlayers(Number(event.target.value))}>
                     {roomCapacities.map((count) => <option key={count} value={count}>{count} joueurs</option>)}
@@ -617,6 +599,9 @@ function App() {
                   <label>Code de salle<input className="code-input" value={joinCodeInput} onChange={(event) => setJoinCodeInput(normalizeJoinCode(event.target.value))} required placeholder="AB2C3D" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} /></label>
                 )}
                 <label>Ton pseudo<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder="Comment t’appelles-tu ?" /></label>
+                {(needsAdultConfirmation || selectedPublicRoom?.is_adult) && (
+                  <label className="choice-card adult-choice"><input type="checkbox" checked={isAdultConfirmed} onChange={(event) => setIsAdultConfirmed(event.target.checked)} required /><span>J’ai 18 ans ou plus<small>Cette salle utilise la version adulte des jeux.</small></span></label>
+                )}
                 {formError && <p className="form-error" role="alert">{formError}</p>}
                 <button className="primary-button modal-submit" type="submit" disabled={isSubmitting}>
                   {isSubmitting ? 'Connexion…' : 'Rejoindre la salle'} <ArrowRight size={18} />

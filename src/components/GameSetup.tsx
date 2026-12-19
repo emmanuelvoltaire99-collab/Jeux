@@ -7,6 +7,7 @@ import type { RunAction } from './games/gameProps'
 
 type GameSetupProps = {
   games: GameSessionGameRow[]
+  isAdult: boolean
   isAction: boolean
   onAction: RunAction
 }
@@ -50,13 +51,14 @@ function NumberSelect({ label, value, options, unit = '', onChange }: {
   )
 }
 
-export function GameSetup({ games, isAction, onAction }: GameSetupProps) {
+export function GameSetup({ games, isAdult, isAction, onAction }: GameSetupProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [roundCount, setRoundCount] = useState(3)
   const [categories, setCategories] = useState(wheelCategories.map((category) => category.id))
   const [levels, setLevels] = useState(['easy', 'medium'])
   const [duration, setDuration] = useState(60)
   const [maxPasses, setMaxPasses] = useState(1)
+  const [maxRespins, setMaxRespins] = useState(1)
   const [maxReplacements, setMaxReplacements] = useState(1)
 
   const selected = games.find((game) => game.id === selectedId) ?? null
@@ -64,7 +66,7 @@ export function GameSetup({ games, isAction, onAction }: GameSetupProps) {
     || (selected?.game_id === 'never-have-i-ever' && levels.length === 0)
 
   // Le serveur ne retient que les réglages utiles au jeu choisi.
-  const settings = { categories, levels, duration, max_passes: maxPasses, max_replacements: maxReplacements }
+  const settings = { categories, levels, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements }
 
   return (
     <>
@@ -88,12 +90,23 @@ export function GameSetup({ games, isAction, onAction }: GameSetupProps) {
       {selected && (
         <div className="game-settings">
           <NumberSelect label="Nombre de manches" value={roundCount} options={[1, 2, 3, 4, 5]} onChange={setRoundCount} />
-          {selected.game_id === 'lucky-wheel' && <ToggleList legend="Catégories de la roue" options={wheelCategories} selected={categories} onChange={setCategories} />}
-          {selected.game_id === 'never-have-i-ever' && <ToggleList legend="Niveaux de contenu" options={contentLevels} selected={levels} onChange={setLevels} />}
+          {selected.game_id === 'lucky-wheel' && (
+            <>
+              <NumberSelect label="Relances par joueur" value={maxRespins} options={[0, 1, 2, 3]} onChange={setMaxRespins} />
+              <ToggleList legend="Catégories de la roue" options={wheelCategories} selected={categories} onChange={setCategories} />
+            </>
+          )}
+          {selected.game_id === 'never-have-i-ever' && (
+            <>
+              <ToggleList legend="Niveaux de contenu" options={contentLevels} selected={levels} onChange={setLevels} />
+              {isAdult && <p className="role-note">Version adulte : les affirmations les plus osées passent en premier, quel que soit le niveau.</p>}
+            </>
+          )}
           {selected.game_id === 'word-guess' && (
             <>
               <NumberSelect label="Temps par mot" value={duration} options={[30, 60, 90, 120, 180]} unit=" secondes" onChange={setDuration} />
               <NumberSelect label="Changements de mot" value={maxPasses} options={[0, 1, 2, 3]} onChange={setMaxPasses} />
+              <p className="role-note">Cinq indices apparaissent au fil du temps, jusqu’à la moitié des lettres du mot.</p>
             </>
           )}
           {selected.game_id === 'truth-or-dare' && <NumberSelect label="Remplacements par tour" value={maxReplacements} options={[0, 1, 2, 3]} onChange={setMaxReplacements} />}
