@@ -4,6 +4,7 @@ import { runRoundAction, type PublicGameRoundRow } from '../../services/supabase
 import { readField, readList, readText } from './gameProps'
 import { useSecondsLeft } from './useSecondsLeft'
 
+const defaultHelp = 'Les indices arrivent avec le temps : nombre de lettres, description, puis lettres du mot.'
 const separators = ' -’\''
 
 /** Demande l'indice à l'heure prévue. Le serveur refuse de le donner en avance. */
@@ -56,7 +57,7 @@ export function WordHints({ round, onRefresh }: { round: PublicGameRoundRow, onR
         {automaticClues.map((clue) => <li key={clue}>{clue}</li>)}
         {clues.map((clue, index) => <li key={index} className="is-presenter">{clue}</li>)}
       </ul>
-      {!mask && clues.length === 0 && <p>Les indices arrivent avec le temps : nombre de lettres, description, puis lettres du mot.</p>}
+      {hints.length === 0 && clues.length === 0 && <p>{defaultHelp}</p>}
     </section>
   )
 }

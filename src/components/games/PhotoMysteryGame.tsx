@@ -1,12 +1,25 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { photoLibrary } from '../../data/gameOptions'
+import { adultPhotoLibrary, photoLibrary } from '../../data/gameOptions'
 import { runRoundAction } from '../../services/supabase/games'
 import { finalStage, renderEmoji, sendPhoto } from '../../services/supabase/photos'
 import { AnswerForm } from './AnswerForm'
 import { RoundPhoto } from './RoundPhoto'
 import { readNumber, type GameProps } from './gameProps'
 
-function PhotoPicker({ roomId, round, isAction, onAction }: GameProps) {
+type LibraryItem = { emoji: string, answer: string }
+
+/** Douze rébus au hasard, aux niveaux choisis par l'hôte. */
+function pickAdultPhotos(levels: string[]): LibraryItem[] {
+  return adultPhotoLibrary
+    .filter((item) => levels.includes(item.level))
+    .map((item) => ({ item, order: Math.random() }))
+    .toSorted((a, b) => a.order - b.order)
+    .slice(0, 12)
+    .map(({ item }) => item)
+}
+
+function PhotoPicker({ roomId, round, isAdult, levels, isAction, onAction }: GameProps) {
+  const [library, setLibrary] = useState<LibraryItem[]>(() => isAdult ? pickAdultPhotos(levels) : photoLibrary)
   const [image, setImage] = useState<Blob | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [answer, setAnswer] = useState('')
@@ -27,14 +40,14 @@ function PhotoPicker({ roomId, round, isAction, onAction }: GameProps) {
 
   return (
     <form className="photo-picker" onSubmit={handleSubmit}>
-      <p className="role-note">Choisis une photo que tu as le droit de partager. Les autres n’en verront d’abord qu’une version très floue.</p>
+      <p className="role-note">Choisis une photo que tu as le droit de partager. Les autres n’en verront d’abord qu’une version très floue.{isAdult && ' Jamais de photo intime, de toi ou de quelqu’un d’autre.'}</p>
       <label className="file-button">
         Choisir une photo
         <input type="file" accept="image/*" disabled={isAction} onChange={(event) => { const file = event.target.files?.[0]; if (file) selectImage(file) }} />
       </label>
       <fieldset className="photo-library">
         <legend>Ou pioche dans la bibliothèque</legend>
-        {photoLibrary.map((item) => (
+        {library.map((item) => (
           <button
             type="button"
             key={item.emoji}
@@ -48,6 +61,7 @@ function PhotoPicker({ roomId, round, isAction, onAction }: GameProps) {
             {item.emoji}
           </button>
         ))}
+        {isAdult && <button type="button" className="photo-library-more" disabled={isAction} onClick={() => setLibrary(pickAdultPhotos(levels))}>Autres idées</button>}
       </fieldset>
       {preview && <div className="round-photo"><img src={preview} alt="Aperçu de ta photo" /></div>}
       <div className="answer-control">

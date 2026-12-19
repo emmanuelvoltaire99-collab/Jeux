@@ -20,6 +20,20 @@ export const contentLevels: Option[] = [
   { id: 'hard', label: 'Plus osé' },
 ]
 
+/** Mêmes niveaux, nommés autrement dans une salle 18+. */
+export const adultLevels: Option[] = [
+  { id: 'easy', label: 'Piquant' },
+  { id: 'medium', label: 'Osé' },
+  { id: 'hard', label: 'Sans filtre' },
+]
+
+export const musicSources: Option[] = [
+  { id: 'cameroon', label: 'Cameroun' },
+  { id: 'africa', label: 'Afrique' },
+  { id: 'world', label: 'Monde' },
+  { id: 'melody', label: 'Mélodies à écouter' },
+]
+
 export const truthOrDareChoices: Option[] = [
   { id: 'truth', label: 'Vérité' },
   { id: 'dare', label: 'Action' },
@@ -47,6 +61,60 @@ export const photoLibrary = [
   { emoji: '🚀', answer: 'Une fusée' },
   { emoji: '🍄', answer: 'Un champignon' },
   { emoji: '🕰️', answer: 'Une horloge' },
+]
+
+/** Rébus non explicites de la version adulte, avec leur niveau. */
+export const adultPhotoLibrary = [
+  { emoji: '📱🌙💔', answer: 'Le texto à l’ex', level: 'easy' },
+  { emoji: '👀🔑📱', answer: 'La fouille du téléphone', level: 'easy' },
+  { emoji: '🧊🚿', answer: 'La douche froide', level: 'easy' },
+  { emoji: '🍷🕯️🍝', answer: 'Le dîner aux chandelles', level: 'easy' },
+  { emoji: '👻💬', answer: 'Le ghosting', level: 'easy' },
+  { emoji: '⚡❤️', answer: 'Le coup de foudre', level: 'easy' },
+  { emoji: '🥀⏰', answer: 'Le lapin posé', level: 'easy' },
+  { emoji: '💍🏃', answer: 'La fuite avant le mariage', level: 'easy' },
+  { emoji: '💌🤫', answer: 'L’admirateur secret', level: 'easy' },
+  { emoji: '🚪🧳💔', answer: 'La rupture', level: 'easy' },
+  { emoji: '😈👼', answer: 'La tentation', level: 'easy' },
+  { emoji: '🕵️❤️', answer: 'L’enquête du jaloux', level: 'easy' },
+  { emoji: '🌹🍫📅', answer: 'La Saint-Valentin', level: 'easy' },
+  { emoji: '👵👴💋', answer: 'Les amoureux de toujours', level: 'easy' },
+  { emoji: '📸🔥', answer: 'La photo de profil parfaite', level: 'easy' },
+  { emoji: '🎣💬', answer: 'La drague en ligne', level: 'easy' },
+  { emoji: '💔🎻', answer: 'La chanson triste après la rupture', level: 'easy' },
+  { emoji: '👠🚪🌅', answer: 'Le départ discret du matin', level: 'medium' },
+  { emoji: '🍓🍫🥂', answer: 'Le dessert aphrodisiaque', level: 'medium' },
+  { emoji: '🌊🌙👙', answer: 'Le bain de minuit', level: 'medium' },
+  { emoji: '🔒🗄️🤫', answer: 'Le tiroir secret', level: 'medium' },
+  { emoji: '🧴🤲', answer: 'L’huile de massage', level: 'medium' },
+  { emoji: '💋🧣', answer: 'Le suçon caché', level: 'medium' },
+  { emoji: '🎲🧥', answer: 'Le poker déshabillé', level: 'medium' },
+  { emoji: '🏨🕐', answer: 'L’hôtel de l’après-midi', level: 'medium' },
+  { emoji: '💃🪩', answer: 'La danse collé-serré', level: 'medium' },
+  { emoji: '👮❤️', answer: 'Le fantasme de l’uniforme', level: 'medium' },
+  { emoji: '🧑‍🏫🍎', answer: 'Le béguin pour le professeur du cours du soir', level: 'medium' },
+  { emoji: '🛁🫧🕯️', answer: 'Le bain à deux', level: 'medium' },
+  { emoji: '📱🔥🌙', answer: 'Le sexto', level: 'medium' },
+  { emoji: '🧑‍💼☕👀', answer: 'Le flirt au bureau', level: 'medium' },
+  { emoji: '🍸👋🏠', answer: 'Le dernier verre', level: 'medium' },
+  { emoji: '👗⬇️', answer: 'La robe qui tombe', level: 'medium' },
+  { emoji: '🎭🛏️', answer: 'Le jeu de rôle', level: 'hard' },
+  { emoji: '🛏️👤👤👤', answer: 'Le plan à trois', level: 'hard' },
+  { emoji: '🔗🖤', answer: 'Les menottes', level: 'hard' },
+  { emoji: '🛏️📢🏘️', answer: 'Les voisins réveillés', level: 'hard' },
+  { emoji: '🚗🌫️', answer: 'Les vitres embuées', level: 'hard' },
+  { emoji: '🔑🥣🏠', answer: 'La soirée échangiste', level: 'hard' },
+  { emoji: '🔋🤫🛏️', answer: 'Le sextoy', level: 'hard' },
+  { emoji: '🙈🧣🛏️', answer: 'Les yeux bandés', level: 'hard' },
+  { emoji: '🎬🔞', answer: 'Le film X', level: 'hard' },
+  { emoji: '🛏️💥🪛', answer: 'Le lit cassé', level: 'hard' },
+  { emoji: '🏆🎭🛏️', answer: 'L’orgasme simulé', level: 'hard' },
+  { emoji: '🪢🛏️', answer: 'Le bondage', level: 'hard' },
+  { emoji: '⏱️😳', answer: 'L’éjaculation précoce', level: 'hard' },
+  { emoji: '🚿👥', answer: 'La douche à deux', level: 'hard' },
+  { emoji: '🌭📖', answer: 'Le Kamasutra', level: 'hard' },
+  { emoji: '✈️🚽👥', answer: 'Le septième ciel en avion', level: 'hard' },
+  { emoji: '🪞🛏️', answer: 'Le miroir au plafond', level: 'hard' },
 ]
 
 export function getLabel(options: Option[], id: string | null): string | null {

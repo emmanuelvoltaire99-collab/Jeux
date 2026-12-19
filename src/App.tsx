@@ -563,7 +563,7 @@ function App() {
                     <label className="choice-card" key={mode.id}><input type="radio" name="play-mode" value={mode.id} checked={playMode === mode.id} onChange={() => setPlayMode(mode.id as RoomRow['play_mode'])} /><span>{mode.label}<small>{playModeHints[mode.id]}</small></span></label>
                   ))}
                 </fieldset>
-                <label className="choice-card adult-choice"><input type="checkbox" checked={isAdult} onChange={(event) => setIsAdult(event.target.checked)} /><span>Version adulte (18+)<small>Contenu plus osé. Je confirme que tous les joueurs ont 18 ans ou plus.</small></span></label>
+                <label className="choice-card adult-choice"><input type="checkbox" checked={isAdult} onChange={(event) => setIsAdult(event.target.checked)} /><span>Version adulte (18+)<small>Séduction, fantasmes et sexualité, sans tabou. L’hôte règle le niveau à chaque jeu. Je confirme que tous les joueurs ont 18 ans ou plus.</small></span></label>
                 <label>Nombre maximum de joueurs
                   <select value={maxPlayers} onChange={(event) => setMaxPlayers(Number(event.target.value))}>
                     {roomCapacities.map((count) => <option key={count} value={count}>{count} joueurs</option>)}
@@ -619,7 +619,7 @@ function App() {
                 )}
                 <label>Ton pseudo<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder="Comment t’appelles-tu ?" /></label>
                 {(needsAdultConfirmation || selectedPublicRoom?.is_adult) && (
-                  <label className="choice-card adult-choice"><input type="checkbox" checked={isAdultConfirmed} onChange={(event) => setIsAdultConfirmed(event.target.checked)} required /><span>J’ai 18 ans ou plus<small>Cette salle utilise la version adulte des jeux.</small></span></label>
+                  <label className="choice-card adult-choice"><input type="checkbox" checked={isAdultConfirmed} onChange={(event) => setIsAdultConfirmed(event.target.checked)} required /><span>J’ai 18 ans ou plus<small>Les questions peuvent être crues et parler de sexualité. Tu peux toujours passer.</small></span></label>
                 )}
                 {formError && <p className="form-error" role="alert">{formError}</p>}
                 <button className="primary-button modal-submit" type="submit" disabled={isSubmitting}>

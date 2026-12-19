@@ -204,6 +204,7 @@ type RoundAction =
   | 'spin_wheel'
   | 'pass_challenge'
   | 'pass_word'
+  | 'pass_answer'
   | 'confirm_word_found'
   | 'reveal_word_hint'
   | 'play_clip'

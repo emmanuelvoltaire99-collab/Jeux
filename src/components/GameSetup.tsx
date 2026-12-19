@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { gameCatalog } from '../data/gameCatalog'
-import { contentLevels, wheelCategories, type Option } from '../data/gameOptions'
+import { adultLevels, contentLevels, musicSources, wheelCategories, type Option } from '../data/gameOptions'
 import type { GameSessionGameRow } from '../services/supabase/database.types'
 import { startGame } from '../services/supabase/games'
 import type { RunAction } from './games/gameProps'
@@ -55,18 +55,21 @@ export function GameSetup({ games, isAdult, isAction, onAction }: GameSetupProps
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [roundCount, setRoundCount] = useState(3)
   const [categories, setCategories] = useState(wheelCategories.map((category) => category.id))
-  const [levels, setLevels] = useState(['easy', 'medium'])
+  const [levels, setLevels] = useState(isAdult ? ['easy', 'medium', 'hard'] : ['easy', 'medium'])
+  const [sources, setSources] = useState(['cameroon', 'africa', 'world'])
   const [duration, setDuration] = useState(60)
   const [maxPasses, setMaxPasses] = useState(1)
   const [maxRespins, setMaxRespins] = useState(1)
   const [maxReplacements, setMaxReplacements] = useState(1)
 
   const selected = games.find((game) => game.id === selectedId) ?? null
+  const hasLevels = isAdult || selected?.game_id === 'never-have-i-ever'
   const isIncomplete = (selected?.game_id === 'lucky-wheel' && categories.length === 0)
-    || (selected?.game_id === 'never-have-i-ever' && levels.length === 0)
+    || (selected?.game_id === 'music-quiz' && sources.length === 0)
+    || (hasLevels && levels.length === 0)
 
   // Le serveur ne retient que les réglages utiles au jeu choisi.
-  const settings = { categories, levels, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements }
+  const settings = { categories, levels, sources, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements }
 
   return (
     <>
@@ -97,10 +100,12 @@ export function GameSetup({ games, isAdult, isAction, onAction }: GameSetupProps
               <ToggleList legend="Catégories de la roue" options={wheelCategories} selected={categories} onChange={setCategories} />
             </>
           )}
-          {selected.game_id === 'never-have-i-ever' && (
+          {hasLevels && <ToggleList legend={isAdult ? 'Niveaux 18+' : 'Niveaux de contenu'} options={isAdult ? adultLevels : contentLevels} selected={levels} onChange={setLevels} />}
+          {selected.game_id === 'music-quiz' && (
             <>
-              <ToggleList legend="Niveaux de contenu" options={contentLevels} selected={levels} onChange={setLevels} />
-              {isAdult && <p className="role-note">Version adulte : les affirmations les plus osées passent en premier, quel que soit le niveau.</p>}
+              <ToggleList legend="Sélection musicale" options={musicSources} selected={sources} onChange={setSources} />
+              <NumberSelect label="Temps par chanson" value={duration} options={[30, 60, 90, 120, 180]} unit=" secondes" onChange={setDuration} />
+              <p className="role-note">Les chansons se devinent avec des indices, sans extrait. Seules les mélodies s’écoutent.</p>
             </>
           )}
           {selected.game_id === 'word-guess' && (

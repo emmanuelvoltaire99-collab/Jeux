@@ -44,6 +44,9 @@ export function renderEmoji(emoji: string): Promise<Blob> {
   drawing.font = '520px sans-serif'
   drawing.textAlign = 'center'
   drawing.textBaseline = 'middle'
+  // Un rébus de plusieurs emojis est réduit pour tenir dans l'image.
+  const size = Math.min(520, Math.floor((520 * 720) / drawing.measureText(emoji).width))
+  drawing.font = `${size}px sans-serif`
   drawing.fillText(emoji, 400, 430)
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('L’image n’a pas pu être préparée.')), 'image/png')

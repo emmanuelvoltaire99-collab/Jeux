@@ -230,6 +230,10 @@ export interface Database {
         Args: { p_round_id: string }
         Returns: undefined
       }
+      pass_answer: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
       confirm_word_found: {
         Args: { p_round_id: string }
         Returns: undefined

@@ -13,13 +13,14 @@ import {
 } from '../services/supabase/games'
 import { deletePhotos } from '../services/supabase/photos'
 import { gameCatalog } from '../data/gameCatalog'
-import { contentLevels, getLabel } from '../data/gameOptions'
+import { adultLevels, contentLevels, getLabel } from '../data/gameOptions'
 import { Avatar } from './Avatar'
 import { RoomBadges } from './RoomBadges'
 import { CustomContent } from './CustomContent'
 import { GameSetup } from './GameSetup'
 import { readField, readList, readText, type GameProps, type RunAction } from './games/gameProps'
 import { Countdown } from './games/Countdown'
+import { PassAnswer } from './games/PassAnswer'
 import { RoundProgress } from './games/RoundProgress'
 import { RoundResults } from './games/RoundResults'
 import { PhotoMysteryGame } from './games/PhotoMysteryGame'
@@ -55,6 +56,8 @@ const gameViews: Record<string, ComponentType<GameProps>> = {
 
 /** Jeux où seul le joueur désigné agit : ni réponses, ni verrouillage séparé. */
 const challengeGames = ['lucky-wheel', 'truth-or-dare']
+/** Jeux où l'on répond sur soi ou sur les autres : chacun peut s'abstenir. */
+const personalGames = ['never-have-i-ever', 'most-likely', 'best-friends-quiz']
 /** Jeux où le joueur désigné ne répond pas. */
 const presenterGames = ['photo-mystery', 'word-guess']
 
@@ -85,9 +88,10 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
   const isCurrentPlayer = currentPlayer !== null && currentPlayer.id === currentMember?.id
   const prompt = readText(round?.round_data, 'prompt')
   const level = readText(round?.round_data, 'level')
-  const detail = gameId === 'word-guess'
-    ? readText(round?.round_data, 'category')
-    : level === 'adult' ? 'Version adulte' : getLabel(contentLevels, level)
+  const levels = readList(activeGame?.settings, 'levels')
+  const levelNames = room.room.is_adult ? adultLevels : contentLevels
+  const detail = [gameId === 'word-guess' ? readText(round?.round_data, 'category') : null, getLabel(levelNames, level)]
+    .filter(Boolean).join(' · ')
   const endsAt = round?.status === 'active' ? readText(round.round_data, 'ends_at') : null
   const isChallenge = challengeGames.includes(gameId)
   const isChallengePlayed = readText(round?.round_data, 'text') !== null || Boolean(readField(round?.round_data, 'passed'))
@@ -144,7 +148,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
               {endsAt && <Countdown key={endsAt} endsAt={endsAt} onExpire={isHost ? () => onAction(() => lockRound(round.id)) : undefined} />}
               <strong>{roundStatusLabels[round.status]}</strong>
             </div>
-          ) : <p className="role-note">{isHost ? 'Démarre la première manche quand tout le monde est prêt.' : 'L’hôte va démarrer la première manche.'}</p>}
+          ) : <p className="role-note">{room.room.is_adult && levels.length > 0 && `Niveaux : ${levels.map((id) => getLabel(levelNames, id)).join(', ')}. `}{isHost ? 'Démarre la première manche quand tout le monde est prêt.' : 'L’hôte va démarrer la première manche.'}</p>}
 
           {round && prompt && <h3 className="round-prompt">{prompt}</h3>}
 
@@ -159,6 +163,8 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
               isCurrentPlayer={isCurrentPlayer}
               isHost={isHost}
               isOnline={room.room.play_mode === 'online'}
+              isAdult={room.room.is_adult}
+              levels={levels}
               myAnswer={snapshot.answers.find((answer) => answer.round_id === round.id && answer.member_id === currentMember?.id) ?? null}
               myVote={snapshot.votes.find((vote) => vote.round_id === round.id && vote.voter_member_id === currentMember?.id) ?? null}
               isAction={isAction}
@@ -167,13 +173,21 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
             />
           )}
 
+          {round && personalGames.includes(gameId) && !isRoundOver && (
+            <PassAnswer round={round} currentMember={currentMember} isAction={isAction} onAction={onAction} />
+          )}
+
           {round && !isChallenge && (round.status === 'active' || round.status === 'locked') && (
             <RoundProgress
+              passedIds={readList(round.round_data, 'passed_by')}
               members={presenterGames.includes(gameId) ? room.members.filter((member) => member.id !== round.current_player_id) : room.members}
               answeredIds={readList(round.round_data, 'answered')}
             />
           )}
           {round?.status === 'locked' && !isHost && <p className="role-note">Les réponses sont verrouillées. L’hôte va les révéler.</p>}
+          {round?.status === 'skipped' && gameId === 'best-friends-quiz' && currentPlayer && readList(round.round_data, 'passed_by').includes(currentPlayer.id) && (
+            <p className="role-note" role="status">{currentPlayer.nickname} a passé. Aucun souci, on enchaîne !</p>
+          )}
           {round?.status === 'revealed' && <RoundResults key={round.id} roomId={roomId} round={round} gameId={gameId} currentPlayer={currentPlayer} members={room.members} />}
 
           <div className="round-actions">

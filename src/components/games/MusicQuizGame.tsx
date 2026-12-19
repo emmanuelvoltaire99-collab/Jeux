@@ -3,10 +3,34 @@ import { Volume2 } from 'lucide-react'
 import { enableSound, isSoundReady, playMelody } from '../../services/gameAudio'
 import { getClockOffset, runRoundAction } from '../../services/supabase/games'
 import { AnswerForm } from './AnswerForm'
-import { readNumber, readText, type GameProps } from './gameProps'
+import { WordHints } from './WordHints'
+import { readList, readNumber, readText, type GameProps } from './gameProps'
 
 export function MusicQuizGame(props: GameProps) {
-  const { round, isHost, isAction, onAction } = props
+  const { round, members, currentMember, onRefresh } = props
+  const solvedBy = readList(round.round_data, 'solved_by')
+  const solvers = members.filter((member) => solvedBy.includes(member.id)).map((member) => member.nickname)
+
+  return (
+    <>
+      {solvers.length > 0 && <p className="success-note" role="status">Trouvé par {solvers.join(', ')} !</p>}
+      {readText(round.round_data, 'melody')
+        ? <MelodyPlayer {...props} />
+        : (
+          <>
+            <p className="role-note">Retrouve le titre de la chanson. Les indices sont de plus en plus précis.</p>
+            <WordHints round={round} onRefresh={onRefresh} />
+          </>
+        )}
+      {currentMember && solvedBy.includes(currentMember.id)
+        ? <p className="success-note">Bravo, c’est le bon titre. Garde-le pour toi !</p>
+        : <AnswerForm {...props} label="Ta proposition" placeholder="Titre de la chanson" />}
+    </>
+  )
+}
+
+/** Mélodie du domaine public, jouée au même moment sur tous les téléphones. */
+function MelodyPlayer({ round, isHost, isAction, onAction }: GameProps) {
   const [isReady, setIsReady] = useState(isSoundReady)
   const [error, setError] = useState('')
   const melody = readText(round.round_data, 'melody')
@@ -44,7 +68,7 @@ export function MusicQuizGame(props: GameProps) {
   return (
     <>
       <p className="role-note">
-        {playAt ? 'Écoute l’extrait, puis propose le titre ou l’artiste.' : 'Active le son : l’hôte lancera l’extrait pour tout le monde.'}
+        {playAt ? 'Écoute l’extrait, puis propose le titre.' : 'Active le son : l’hôte lancera l’extrait pour tout le monde.'}
       </p>
       <div className="choice-action-list">
         {!isReady && <button className="start-button" type="button" onClick={handleEnableSound}><Volume2 size={16} /> Activer le son</button>}
@@ -53,7 +77,6 @@ export function MusicQuizGame(props: GameProps) {
         )}
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <AnswerForm {...props} label="Ta proposition" placeholder="Titre ou artiste" />
     </>
   )
 }

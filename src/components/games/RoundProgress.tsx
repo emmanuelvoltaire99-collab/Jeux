@@ -1,9 +1,9 @@
 import { Check, Hourglass } from 'lucide-react'
 import type { RoomMemberRow } from '../../services/supabase/database.types'
 
-type RoundProgressProps = { members: RoomMemberRow[], answeredIds: string[] }
+type RoundProgressProps = { members: RoomMemberRow[], answeredIds: string[], passedIds: string[] }
 
-export function RoundProgress({ members, answeredIds }: RoundProgressProps) {
+export function RoundProgress({ members, answeredIds, passedIds }: RoundProgressProps) {
   const answeredCount = members.filter((member) => answeredIds.includes(member.id)).length
 
   return (
@@ -15,7 +15,7 @@ export function RoundProgress({ members, answeredIds }: RoundProgressProps) {
           return (
             <li key={member.id} className={hasAnswered ? 'is-done' : undefined}>
               {hasAnswered ? <Check size={13} aria-label="Réponse envoyée" /> : <Hourglass size={13} aria-label="En attente" />}
-              {member.nickname}
+              {member.nickname}{passedIds.includes(member.id) ? ' a passé' : ''}
             </li>
           )
         })}

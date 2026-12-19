@@ -15,6 +15,9 @@ export type GameProps = {
   isHost: boolean
   /** Salle « uniquement en ligne » : tout se joue par écrit. */
   isOnline: boolean
+  isAdult: boolean
+  /** Niveaux choisis par l'hôte ; vide si le jeu n'en a pas. */
+  levels: string[]
   myAnswer: GameAnswerRow | null
   myVote: GameVoteRow | null
   isAction: boolean

@@ -259,7 +259,10 @@ main section > h2 { margin:0 0 26px; color:var(--ink); font:500 36px/1.15 Georgi
 .file-button:focus-within { outline:2px solid var(--lavender); outline-offset:2px; }
 .photo-library, .toggle-list { display:flex; flex-wrap:wrap; gap:8px; min-width:0; padding:0; border:0; }
 .photo-library legend, .toggle-list legend { margin-bottom:8px; color:var(--ink); font-size:14px; font-weight:700; }
-.photo-library button { width:46px; height:46px; border:1px solid var(--border); border-radius:12px; background:var(--surface); font-size:24px; }
+.pass-answer { justify-self:start; align-self:flex-start; margin-top:10px; }
+.revealed-results a { color:var(--accent); font-weight:700; }
+.photo-library button { min-width:46px; padding:0 8px; height:46px; border:1px solid var(--border); border-radius:12px; background:var(--surface); font-size:24px; }
+.photo-library .photo-library-more { padding:0 14px; color:var(--ink); font-size:14px; font-weight:700; }
 .toggle-list label { display:inline-flex; align-items:center; gap:7px; min-height:42px; padding:0 12px; border:1px solid var(--border); border-radius:12px; color:var(--ink); background:var(--surface); font-size:14px; }
 .toggle-list input { width:16px; height:16px; accent-color:var(--accent); }
 .custom-content { margin-top:18px; padding:14px 16px; border:1px solid var(--border); border-radius:16px; background:var(--surface); }

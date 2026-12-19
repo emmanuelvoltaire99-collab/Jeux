@@ -5,7 +5,7 @@ import { getRoundResults, type PublicGameRoundRow, type RoundResultsData } from 
 import { finalStage } from '../../services/supabase/photos'
 import { ResponseList } from './ChallengeResponses'
 import { RoundPhoto } from './RoundPhoto'
-import { readField, readText } from './gameProps'
+import { readField, readList, readText } from './gameProps'
 
 const choiceLabels: Record<string, string> = { done: 'L’a déjà fait', never: 'Ne l’a jamais fait' }
 
@@ -20,7 +20,16 @@ type RoundResultsProps = {
 function Solution({ gameId, secret }: { gameId: string, secret: RoundResultsData['round']['secret_data'] }) {
   if (gameId === 'word-guess') return <p>Le mot était : <strong>{readText(secret, 'word')}</strong></p>
   if (gameId === 'photo-mystery') return <p>La réponse était : <strong>{readText(secret, 'answer')}</strong></p>
-  if (gameId === 'music-quiz') return <p>C’était : <strong>{readText(secret, 'title')}</strong>, {readText(secret, 'artist')}</p>
+  if (gameId === 'music-quiz') {
+    const title = readText(secret, 'title')
+    const artist = readText(secret, 'artist')
+    return (
+      <p>
+        C’était : <strong>{title}</strong>, {artist}
+        {readField(secret, 'hints') && <> · <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${artist} ${title}`)}`} target="_blank" rel="noreferrer">Écouter sur YouTube</a></>}
+      </p>
+    )
+  }
   return null
 }
 
@@ -45,7 +54,7 @@ export function RoundResults(props: RoundResultsProps) {
   return <SecretResults {...props} />
 }
 
-function SecretResults({ roomId, round, gameId }: RoundResultsProps) {
+function SecretResults({ roomId, round, gameId, members }: RoundResultsProps) {
   const [results, setResults] = useState<RoundResultsData | null>(null)
   const [hasError, setHasError] = useState(false)
 
@@ -73,6 +82,8 @@ function SecretResults({ roomId, round, gameId }: RoundResultsProps) {
   }
   const mostVotes = Math.max(0, ...[...voteCounts.values()].map((entry) => entry.voters.length))
   const designated = [...voteCounts.values()].filter((entry) => entry.voters.length === mostVotes).map((entry) => entry.nickname)
+  const passedBy = readList(round.round_data, 'passed_by')
+  const passed = members.filter((member) => passedBy.includes(member.id)).map((member) => member.nickname)
   // La vraie réponse de la personne ciblée passe en premier.
   const answers = results.answers.toSorted((a, b) => (
     Number(b.member_id === round.current_player_id) - Number(a.member_id === round.current_player_id)
@@ -85,6 +96,7 @@ function SecretResults({ roomId, round, gameId }: RoundResultsProps) {
         <span className="section-kicker">Résultats</span>
         <Solution gameId={gameId} secret={results.round.secret_data} />
         {designated.length > 0 && <p>{designated.length > 1 ? 'Égalité entre' : 'Le groupe a désigné'} : <strong>{designated.join(', ')}</strong></p>}
+        {passed.length > 0 && <p>{passed.join(', ')} {passed.length > 1 ? 'ont' : 'a'} passé.</p>}
         {answers.length === 0 && results.votes.length === 0 && <p>Aucune réponse pour cette manche.</p>}
         <ul>
           {answers.map((answer) => {

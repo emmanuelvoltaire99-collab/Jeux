@@ -75,16 +75,22 @@ chez l’hébergeur. Un rechargement sur `#/salle` ramène dans la partie en cou
 - **Physique et en ligne** (`in_person`) ou **Uniquement en ligne** (`online`).
   Les contenus déclarent les modes où ils conviennent (`game_content.modes`). À
   distance, les vérités et les défis se relèvent par écrit.
-- **Version adulte (18+)** : les contenus osés (`game_content.is_adult`) passent en
-  premier. Le serveur refuse l’entrée tant que le joueur n’a pas déclaré avoir
+- **Version adulte (18+)** : les contenus osés (`game_content.is_adult`) remplacent
+  les contenus tout public. L’hôte coche les niveaux à chaque jeu. Le serveur refuse l’entrée tant que le joueur n’a pas déclaré avoir
   18 ans ou plus (code d’erreur `PJ018`). Cette déclaration n’est pas vérifiée.
+
+Niveaux adultes (`game_content.difficulty`) : `easy` Piquant, `medium` Osé, `hard`
+Sans filtre. Catégorie et tags sont dans `game_content.payload`. Chacun peut passer
+sans pénalité : `pass_challenge` pour un tour, `pass_answer` pour une réponse.
 
 ## Jeux
 
 Les huit jeux sont jouables, de 1 à 5 manches, sans score ni classement. L’hôte
 choisit chaque jeu et ses réglages. Les joueurs peuvent ajouter leurs propres
-questions et défis, sauf pour les jeux à secret. « Devine la chanson » joue par
-synthèse des mélodies du domaine public : aucun fichier audio n’est distribué.
+questions et défis, sauf pour les jeux à secret. « Devine la chanson » fait
+deviner des titres camerounais, africains et internationaux par indices, sans
+extrait ni paroles : aucune source gratuite n’autorise un extrait à titre caché.
+Les mélodies du domaine public, jouées par synthèse, restent disponibles.
 
 Dans « Devine le mot », cinq indices paraissent à 15, 35, 50, 65 et 80 % du temps.
 Seuls leurs horaires sont publics : le serveur refuse de livrer un indice en avance.
