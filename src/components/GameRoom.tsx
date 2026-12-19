@@ -14,6 +14,7 @@ import {
 import { deletePhotos } from '../services/supabase/photos'
 import { gameCatalog } from '../data/gameCatalog'
 import { contentLevels, getLabel } from '../data/gameOptions'
+import { Avatar } from './Avatar'
 import { RoomBadges } from './RoomBadges'
 import { CustomContent } from './CustomContent'
 import { GameSetup } from './GameSetup'
@@ -194,7 +195,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
       )}
 
       <div className="game-room-participants" aria-label="Participants présents">
-        {room.members.map((member) => <span key={member.id}>{member.nickname}{member.user_id === room.room.host_id ? ' · Hôte' : ''}</span>)}
+        {room.members.map((member, index) => <span key={member.id}><Avatar nickname={member.nickname} index={index} />{member.nickname}{member.user_id === room.room.host_id ? ' · Hôte' : ''}</span>)}
       </div>
     </section>
   )

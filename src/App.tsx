@@ -38,6 +38,7 @@ import { getInviteLink, getJoinCodeProblem, normalizeJoinCode, takeInviteCode } 
 import { goTo, useRoute } from './route'
 import { playModes } from './data/gameOptions'
 import type { RoomRow } from './services/supabase/database.types'
+import { Brand } from './components/Brand'
 import { HomePage } from './components/HomePage'
 import { Lobby } from './components/Lobby'
 import { GameRoom } from './components/GameRoom'
@@ -89,12 +90,22 @@ function saveRoom(room: SavedRoom | null) {
   }
 }
 
+type Theme = 'light' | 'dark'
+const themeKey = 'pyjama-party-theme'
+
+/** Le choix du joueur, sinon le réglage de l'appareil. */
+function getInitialTheme(): Theme {
+  const saved = window.localStorage.getItem(themeKey)
+  if (saved === 'light' || saved === 'dark') return saved
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 const inviteCode = takeInviteCode()
 
 function App() {
   const route = useRoute()
   const [isRestoring, setIsRestoring] = useState(() => readSavedRoom() !== null)
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [modal, setModal] = useState<ModalType>(inviteCode ? 'join' : null)
   const [roomName, setRoomName] = useState('')
   const [nickname, setNickname] = useState(() => window.localStorage.getItem('pyjama-party-nickname') ?? '')
@@ -426,6 +437,12 @@ function App() {
     }
   }
 
+  function toggleTheme() {
+    const next = theme === 'light' ? 'dark' : 'light'
+    setTheme(next)
+    window.localStorage.setItem(themeKey, next)
+  }
+
   function showHome() {
     goTo('home')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -441,19 +458,13 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={route === 'home' ? 'app-shell is-home' : 'app-shell'}>
       <header className="topbar">
         <button className="brand" type="button" aria-label="Accueil PYJAMA PARTY" onClick={showHome}>
-          <img
-            className="brand-logo"
-            src={theme === 'dark' ? '/logo/logo-white.png' : '/logo/logo-primary.png'}
-            alt=""
-            width="1600"
-            height="560"
-          />
+          <Brand />
         </button>
         <nav className="top-actions" aria-label="Navigation principale">
-          <button className="icon-button" type="button" aria-label={theme === 'light' ? 'Activer le thème sombre' : 'Activer le thème clair'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
+          <button className="icon-button" type="button" aria-label={theme === 'light' ? 'Activer le thème sombre' : 'Activer le thème clair'} onClick={toggleTheme}>
             {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
           </button>
           <button className="profile-button" type="button" aria-label="Ouvrir le profil" onClick={() => openModal('profile')}><UserRound size={18} /></button>
@@ -502,8 +513,14 @@ function App() {
             error={homeError}
             publicRooms={publicRooms}
             publicRoomsError={publicRoomsError}
-            onCreate={() => openModal('create')}
-            onJoin={() => openModal('join')}
+            onCreate={(mode) => {
+              if (mode) setPlayMode(mode)
+              openModal('create')
+            }}
+            onJoin={(code) => {
+              setJoinCodeInput(code)
+              openModal('join')
+            }}
             onJoinPublicRoom={(room) => {
               openModal('join')
               setSelectedPublicRoom(room)
@@ -513,6 +530,8 @@ function App() {
           />
         )}
       </main>
+
+      <footer className="footer"><Brand /><p>Play together. Laugh together.</p></footer>
 
       <nav className="mobile-nav" aria-label="Navigation mobile">
         <button className={route === 'home' ? 'active' : undefined} type="button" onClick={showHome}><House size={20} /><span>Accueil</span></button>

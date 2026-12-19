@@ -187,9 +187,9 @@ export function subscribeToRoom(
     .on('system', {}, (message: { extension?: string, status?: string }) => {
       if (message.extension === 'postgres_changes' && message.status === 'ok') onChange()
     })
-    .subscribe((status, error) => {
+    .subscribe((status) => {
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        onError(error?.message ?? 'La connexion temps réel à la salle a été interrompue.')
+        onError('Connexion instable : la partie se met à jour un peu moins vite.')
       }
     })
 

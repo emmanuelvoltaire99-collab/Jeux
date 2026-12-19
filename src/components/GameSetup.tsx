@@ -71,9 +71,9 @@ export function GameSetup({ games, isAdult, isAction, onAction }: GameSetupProps
   return (
     <>
       <div className="game-choice-list">
-        {games.map((game) => (
-          <button
-            className={game.id === selectedId ? 'start-button' : 'leave-button'}
+        {games.map((game) => {
+          const definition = gameCatalog.find((item) => item.id === game.game_id)
+          return <button
             type="button"
             key={game.id}
             aria-pressed={game.id === selectedId}
@@ -82,9 +82,10 @@ export function GameSetup({ games, isAdult, isAction, onAction }: GameSetupProps
               setRoundCount(game.round_count)
             }}
           >
-            {gameCatalog.find((item) => item.id === game.game_id)?.title ?? game.game_id}
+            {definition && <img src={definition.image} alt="" width="768" height="768" />}
+            {definition?.title ?? game.game_id}
           </button>
-        ))}
+        })}
       </div>
 
       {selected && (

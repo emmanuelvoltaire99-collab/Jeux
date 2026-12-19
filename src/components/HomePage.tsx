@@ -1,6 +1,10 @@
-import { ArrowRight, ChevronRight, MoonStar, Plus, UsersRound } from 'lucide-react'
+import { ArrowRight, UsersRound } from 'lucide-react'
+import togetherImage from '../assets/games/connais-mieux.webp'
+import remoteImage from '../assets/games/devine-chanson.webp'
 import { gameCatalog } from '../data/gameCatalog'
 import type { PublicRoom } from '../services/supabase/rooms'
+import type { RoomRow } from '../services/supabase/database.types'
+import { Hero } from './Hero'
 import { RoomBadges } from './RoomBadges'
 
 type HomePageProps = {
@@ -9,8 +13,8 @@ type HomePageProps = {
   error: string
   publicRooms: PublicRoom[]
   publicRoomsError: string
-  onCreate: () => void
-  onJoin: () => void
+  onCreate: (playMode?: RoomRow['play_mode']) => void
+  onJoin: (code: string) => void
   onJoinPublicRoom: (room: PublicRoom) => void
   onReturnToRoom: () => void
   onShowRules: (gameId: string) => void
@@ -19,44 +23,19 @@ type HomePageProps = {
 export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError, onCreate, onJoin, onJoinPublicRoom, onReturnToRoom, onShowRules }: HomePageProps) {
   return (
     <>
+      <Hero activeRoomName={activeRoomName} onCreate={() => onCreate()} onJoin={onJoin} onReturnToRoom={onReturnToRoom} />
+
       {error && <p className="room-message" role="alert">{error}</p>}
 
-      <section className="hero-section">
-        <div className="hero-copy">
-          <span className="eyebrow"><span /> Ta soirée commence ici</span>
-          <h1>Play together.<br /><em>Laugh together.</em></h1>
-          <p>Réunis tes amis dans la même pièce ou chacun chez soi, lance une partie sur mobile et crée des souvenirs ensemble.</p>
-          <div className="hero-actions">
-            {activeRoomName ? (
-              <button className="primary-button" type="button" onClick={onReturnToRoom}><ArrowRight size={20} /> Revenir dans « {activeRoomName} »</button>
-            ) : (
-              <>
-                <button className="primary-button" type="button" onClick={onCreate}><Plus size={20} /> Créer une partie</button>
-                <button className="secondary-button" type="button" onClick={onJoin}><ArrowRight size={19} /> Rejoindre une partie</button>
-              </>
-            )}
-          </div>
-        </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="art-card card-main"><div className="art-moon"><MoonStar size={26} /></div><span>SOIRÉE</span><strong>{gameCatalog.length} jeux</strong></div>
-          <div className="art-card card-float"><span>♪</span></div>
-          <div className="art-card card-small"><UsersRound size={23} /></div>
-        </div>
-      </section>
-
       <section className="games-section" id="games" aria-labelledby="games-title">
-        <div className="section-heading">
-          <div><span className="section-kicker">EXPLORE</span><h2 id="games-title">Des jeux pour ta soirée</h2></div>
-        </div>
+        <h2 id="games-title">Des jeux pour ta soirée</h2>
         <div className="games-grid">
           {gameCatalog.map((game) => (
             <button className="game-card" key={game.id} type="button" onClick={() => onShowRules(game.id)} aria-label={`Découvrir ${game.title}`}>
               <div className="game-illustration">
                 <img
                   src={game.image}
-                  alt={`Illustration du jeu ${game.title}`}
+                  alt=""
                   width="768"
                   height="768"
                   loading="lazy"
@@ -66,18 +45,40 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
               <div className="game-meta">
                 <span>{game.category}</span>
                 <h3>{game.title}</h3>
-                <p>{game.description}</p>
-                <small>{game.players}</small>
+                <p>{game.tagline}</p>
               </div>
-              <ChevronRight className="game-arrow" size={18} />
-              <span className="discover-label">Découvrir</span>
             </button>
           ))}
         </div>
       </section>
 
+      {activeRoomName === null && (
+        <section className="modes-section" aria-labelledby="modes-title">
+          <h2 id="modes-title">Ensemble, où que vous soyez</h2>
+          <div className="modes-grid">
+            <article className="mode-panel is-together">
+              <div>
+                <h3>Dans la même pièce</h3>
+                <p>Défis à voix haute, mimes et duels entre voisins. Chacun garde son téléphone en main.</p>
+                <button type="button" onClick={() => onCreate('in_person')}>Jouer sur place <ArrowRight size={17} /></button>
+              </div>
+              <img src={togetherImage} alt="" width="768" height="768" loading="lazy" decoding="async" />
+            </article>
+            <article className="mode-panel is-remote">
+              <div>
+                <h3>Chacun chez soi</h3>
+                <p>Questions et défis à relever par écrit : il suffit d’un téléphone et d’une connexion.</p>
+                <button type="button" onClick={() => onCreate('online')}>Jouer à distance <ArrowRight size={17} /></button>
+              </div>
+              <img src={remoteImage} alt="" width="768" height="768" loading="lazy" decoding="async" />
+            </article>
+          </div>
+          <p className="modes-note">Entre adultes ? Une version 18+ plus osée se choisit à la création de la salle.</p>
+        </section>
+      )}
+
       <section className="public-section" aria-labelledby="public-title">
-        <div className="section-heading"><div><span className="section-kicker">PARTIES PUBLIQUES</span><h2 id="public-title">Retrouve du monde</h2></div></div>
+        <h2 id="public-title">Parties publiques ouvertes</h2>
         {publicRoomsError ? (
           <div className="public-empty public-error" role="status">
             <div className="empty-icon"><UsersRound size={23} /></div>

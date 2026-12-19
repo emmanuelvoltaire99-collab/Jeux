@@ -13,6 +13,8 @@ export type GameDefinition = {
   title: string
   category: string
   image: string
+  /** Une phrase courte pour l'accueil. */
+  tagline: string
   description: string
   objective: string
   rules: string[]
@@ -27,6 +29,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Photo Mystère',
     category: 'Devine',
     image: photoMysteryImage,
+    tagline: 'Une image se dévoile peu à peu. Qui la reconnaîtra ?',
     description: 'Une image, plusieurs hypothèses et un mystère à résoudre. Saurez-vous découvrir ce qui se cache derrière la photo ?',
     objective: 'Identifier correctement le sujet de la photo présentée.',
     rules: [
@@ -51,6 +54,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'La Roue',
     category: 'Surprise',
     image: luckyWheelImage,
+    tagline: 'Action, vérité, duel… la roue décide pour vous.',
     description: 'Laissez le hasard décider ! Action, vérité, imitation, duel… découvrez ce que la roue réserve au joueur désigné.',
     objective: 'Participer au défi déterminé par la roue.',
     rules: [
@@ -76,6 +80,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Je n’ai jamais',
     category: 'Révèle',
     image: neverHaveIEverImage,
+    tagline: 'Répondez en secret, découvrez tout en même temps.',
     description: 'Des affirmations inattendues révèlent les expériences et les anecdotes de votre groupe.',
     objective: 'Partager ses expériences à travers des affirmations.',
     rules: [
@@ -100,6 +105,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Devine le mot',
     category: 'Équipe',
     image: wordGuessImage,
+    tagline: 'Un mot secret, un présentateur et des indices.',
     description: 'Faites deviner un mot secret sans le prononcer. Votre imagination et votre sens de la description feront la différence.',
     objective: 'Faire découvrir le mot secret aux autres participants.',
     rules: [
@@ -122,9 +128,10 @@ export const gameCatalog: GameDefinition[] = [
   },
   {
     id: 'best-friends-quiz',
-    title: 'Qui connaît mieux qui ?',
+    title: 'Qui connaît mieux qui\u00a0?',
     category: 'Connaissance',
     image: bestFriendsQuizImage,
+    tagline: 'Devinez ce que répond vraiment un ami.',
     description: 'Vos amis connaissent-ils vraiment vos goûts, vos habitudes et vos petites manies ? C’est le moment de le découvrir.',
     objective: 'Deviner les réponses d’un autre participant.',
     rules: [
@@ -149,6 +156,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Devine la chanson',
     category: 'Musique',
     image: musicQuizImage,
+    tagline: 'Une mélodie, quelques secondes, un titre à trouver.',
     description: 'Quelques secondes de musique suffisent-elles pour reconnaître une chanson ? Testez votre mémoire musicale.',
     objective: 'Retrouver le titre ou l’artiste d’un extrait musical.',
     rules: [
@@ -173,6 +181,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Le plus susceptible',
     category: 'Vote',
     image: mostLikelyImage,
+    tagline: 'Votez en secret pour la personne idéale.',
     description: 'Qui serait capable de faire ceci dans votre groupe ? Votez et découvrez ce que vos amis pensent vraiment !',
     objective: 'Désigner le participant correspondant le mieux à une affirmation.',
     rules: [
@@ -197,6 +206,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Action ou Vérité',
     category: 'Défi',
     image: truthOrDareImage,
+    tagline: 'Une question ou un défi : à toi de choisir.',
     description: 'Une question à laquelle répondre ou un défi à relever : choisissez votre camp et préparez-vous à surprendre vos amis.',
     objective: 'Répondre honnêtement ou réaliser un défi.',
     rules: [

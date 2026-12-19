@@ -9,13 +9,13 @@ import { readField, readList, readNumber, readText, type GameProps } from './gam
 const turnsPerSpin = 6
 const fullSpinDuration = 4200
 
-const sectors: Record<string, { color: string, icon: LucideIcon }> = {
-  action: { color: '#b8a9ce', icon: Zap },
-  truth: { color: '#d6afc0', icon: Eye },
-  imitation: { color: '#e8c987', icon: Drama },
-  question: { color: '#a9c5ce', icon: HelpCircle },
-  group: { color: '#b9cea9', icon: UsersRound },
-  duel: { color: '#e0a68f', icon: Swords },
+const sectors: Record<string, { color: string, ink: string, icon: LucideIcon }> = {
+  action: { color: '#b8a9ce', ink: '#292238', icon: Zap },
+  truth: { color: '#d6afc0', ink: '#292238', icon: Eye },
+  imitation: { color: '#292238', ink: '#f8f6f2', icon: Drama },
+  question: { color: '#a7a2ad', ink: '#292238', icon: HelpCircle },
+  group: { color: '#f3e6eb', ink: '#292238', icon: UsersRound },
+  duel: { color: '#6b5a8a', ink: '#f8f6f2', icon: Swords },
 }
 
 /** Une animation réduite si l'appareil le demande. */
@@ -83,7 +83,7 @@ export function LuckyWheelGame(props: GameProps) {
         <div className="wheel-disc" style={{ background, transform: `rotate(${rotation}deg)`, transitionDuration: `${fullSpinDuration}ms` }}>
           {cells.map((id, index) => {
             const Icon = sectors[id].icon
-            return <span key={index} style={{ '--angle': `${(index + 0.5) * size}deg` } as CSSProperties}><Icon size={24} /></span>
+            return <span key={index} style={{ '--angle': `${(index + 0.5) * size}deg`, color: sectors[id].ink } as CSSProperties}><Icon size={24} /></span>
           })}
         </div>
         <div className="wheel-hub" />
@@ -91,7 +91,7 @@ export function LuckyWheelGame(props: GameProps) {
       {!(category && isSettled) && <ul className="wheel-legend">
         {categories.map((id) => {
           const Icon = sectors[id].icon
-          return <li key={id} style={{ '--sector': sectors[id].color } as CSSProperties}><Icon size={14} aria-hidden="true" /> {getLabel(wheelCategories, id)}</li>
+          return <li key={id} style={{ '--sector': sectors[id].color, color: sectors[id].ink } as CSSProperties}><Icon size={14} aria-hidden="true" /> {getLabel(wheelCategories, id)}</li>
         })}
       </ul>}
 

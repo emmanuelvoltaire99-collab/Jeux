@@ -31,7 +31,7 @@ function ChallengeSummary({ round, currentPlayer, members }: RoundResultsProps) 
     ?? getLabel(truthOrDareChoices, readText(round.round_data, 'choice'))
   return (
     <div className="revealed-results" role="status">
-      <span className="section-kicker">MANCHE TERMINÉE</span>
+      <span className="section-kicker">Manche terminée</span>
       {readField(round.round_data, 'passed')
         ? <p>{name} a passé son tour.</p>
         : <p>{name}{label ? ` · ${label}` : ''} : <strong>{readText(round.round_data, 'text')}</strong></p>}
@@ -82,7 +82,7 @@ function SecretResults({ roomId, round, gameId }: RoundResultsProps) {
     <>
       {gameId === 'photo-mystery' && <RoundPhoto roomId={roomId} roundId={round.id} stage={finalStage} alt={readText(results.round.secret_data, 'answer') ?? 'Photo révélée'} />}
       <div className="revealed-results" role="status">
-        <span className="section-kicker">RÉSULTATS</span>
+        <span className="section-kicker">Résultats</span>
         <Solution gameId={gameId} secret={results.round.secret_data} />
         {designated.length > 0 && <p>{designated.length > 1 ? 'Égalité entre' : 'Le groupe a désigné'} : <strong>{designated.join(', ')}</strong></p>}
         {answers.length === 0 && results.votes.length === 0 && <p>Aucune réponse pour cette manche.</p>}

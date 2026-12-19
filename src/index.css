@@ -9,9 +9,13 @@
   --lavender: #b8a9ce;
   --rose: #d6afc0;
   --cream: #f8f6f2;
-  --gold: #e8c987;
-  --secondary: #6f6879;
-  --soft-gray: #a7a2ad;
+  --gray: #a7a2ad;
+  /* Teintes dérivées de la charte : texte, accent lisible, aplats. */
+  --ink: #292238;
+  --accent: #6b5a8a;
+  --tint: #ece6f3;
+  --night: #292238;
+  --secondary: #675f73;
   --surface: #ffffff;
   --border: #ebe7ef;
 }
@@ -19,10 +23,14 @@
 :root[data-theme="dark"] {
   color: #f7f3fb;
   background: #191426;
+  --ink: #f8f6f2;
+  --accent: #cbbfdd;
+  --tint: #382f4b;
+  --night: #3a3050;
   --cream: #191426;
   --surface: #241d32;
   --border: #352e43;
-  --secondary: #aaa3b4;
+  --secondary: #b5aec0;
 }
 
 * { box-sizing: border-box; }
