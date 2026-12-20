@@ -6,6 +6,7 @@ import type { PublicRoom } from '../services/supabase/rooms'
 import type { RoomRow } from '../services/supabase/database.types'
 import { Hero } from './Hero'
 import { RoomBadges } from './RoomBadges'
+import { t, type Message } from '../i18n'
 
 type HomePageProps = {
   /** Salle déjà rejointe : l'accueil propose alors d'y revenir. */
@@ -20,6 +21,12 @@ type HomePageProps = {
   onShowRules: (gameId: string) => void
 }
 
+const howItWorks: { title: Message, text: Message }[] = [
+  { title: 'Crée une salle', text: 'Choisis tes jeux, la langue et l’ambiance.' },
+  { title: 'Partage le code', text: 'Tes amis entrent avec le code ou le lien, sans compte.' },
+  { title: 'Laissez-vous guider', text: 'Un bandeau indique à chacun quoi faire, à chaque étape.' },
+]
+
 export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError, onCreate, onJoin, onJoinPublicRoom, onReturnToRoom, onShowRules }: HomePageProps) {
   return (
     <>
@@ -27,11 +34,25 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
 
       {error && <p className="room-message" role="alert">{error}</p>}
 
+      {activeRoomName === null && (
+        <section className="how-section" aria-labelledby="how-title">
+          <h2 id="how-title">{t('Comment ça marche')}</h2>
+          <ol>
+            {howItWorks.map((step) => (
+              <li key={step.title}>
+                <h3>{t(step.title)}</h3>
+                <p>{t(step.text)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       <section className="games-section" id="games" aria-labelledby="games-title">
-        <h2 id="games-title">Des jeux pour ta soirée</h2>
+        <h2 id="games-title">{t('Des jeux pour ta soirée')}</h2>
         <div className="games-grid">
           {gameCatalog.map((game) => (
-            <button className="game-card" key={game.id} type="button" onClick={() => onShowRules(game.id)} aria-label={`Découvrir ${game.title}`}>
+            <button className="game-card" key={game.id} type="button" onClick={() => onShowRules(game.id)} aria-label={t('Découvrir {name}', { name: t(game.title) })}>
               <div className="game-illustration">
                 <img
                   src={game.image}
@@ -43,9 +64,9 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
                 />
               </div>
               <div className="game-meta">
-                <span>{game.category}</span>
-                <h3>{game.title}</h3>
-                <p>{game.tagline}</p>
+                <span>{t(game.category)}</span>
+                <h3>{t(game.title)}</h3>
+                <p>{t(game.tagline)}</p>
               </div>
             </button>
           ))}
@@ -54,40 +75,40 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
 
       {activeRoomName === null && (
         <section className="modes-section" aria-labelledby="modes-title">
-          <h2 id="modes-title">Ensemble, où que vous soyez</h2>
+          <h2 id="modes-title">{t('Ensemble, où que vous soyez')}</h2>
           <div className="modes-grid">
             <article className="mode-panel is-together">
               <div>
-                <h3>Dans la même pièce</h3>
-                <p>Défis à voix haute, mimes et duels entre voisins. Chacun garde son téléphone en main.</p>
-                <button type="button" onClick={() => onCreate('in_person')}>Jouer sur place <ArrowRight size={17} /></button>
+                <h3>{t('Dans la même pièce')}</h3>
+                <p>{t('Défis à voix haute, mimes et duels entre voisins. Chacun garde son téléphone en main.')}</p>
+                <button type="button" onClick={() => onCreate('in_person')}>{t('Jouer sur place')} <ArrowRight size={17} /></button>
               </div>
               <img src={togetherImage} alt="" width="768" height="768" loading="lazy" decoding="async" />
             </article>
             <article className="mode-panel is-remote">
               <div>
-                <h3>Chacun chez soi</h3>
-                <p>Questions et défis à relever par écrit : il suffit d’un téléphone et d’une connexion.</p>
-                <button type="button" onClick={() => onCreate('online')}>Jouer à distance <ArrowRight size={17} /></button>
+                <h3>{t('Chacun chez soi')}</h3>
+                <p>{t('Questions et défis à relever par écrit : il suffit d’un téléphone et d’une connexion.')}</p>
+                <button type="button" onClick={() => onCreate('online')}>{t('Jouer à distance')} <ArrowRight size={17} /></button>
               </div>
               <img src={remoteImage} alt="" width="768" height="768" loading="lazy" decoding="async" />
             </article>
           </div>
-          <p className="modes-note">Entre adultes ? Une version 18+ plus osée se choisit à la création de la salle.</p>
+          <p className="modes-note">{t('Entre adultes ? Une version 18+ plus osée se choisit à la création de la salle.')}</p>
         </section>
       )}
 
       <section className="public-section" aria-labelledby="public-title">
-        <h2 id="public-title">Parties publiques ouvertes</h2>
+        <h2 id="public-title">{t('Parties publiques ouvertes')}</h2>
         {publicRoomsError ? (
           <div className="public-empty public-error" role="status">
             <div className="empty-icon"><UsersRound size={23} /></div>
-            <div><h3>Les parties publiques ne sont pas disponibles</h3><p>{publicRoomsError}</p></div>
+            <div><h3>{t('Les parties publiques ne sont pas disponibles')}</h3><p>{publicRoomsError}</p></div>
           </div>
         ) : publicRooms.length === 0 ? (
           <div className="public-empty">
             <div className="empty-icon"><UsersRound size={23} /></div>
-            <div><h3>Aucune partie publique pour le moment</h3><p>Les parties apparaîtront ici dès qu’elles seront ouvertes.</p></div>
+            <div><h3>{t('Aucune partie publique pour le moment')}</h3><p>{t('Les parties apparaîtront ici dès qu’elles seront ouvertes.')}</p></div>
           </div>
         ) : (
           <div className="public-room-list">
@@ -96,8 +117,8 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
                 <div className="empty-icon"><UsersRound size={22} /></div>
                 <div className="public-room-info">
                   <h3>{room.name}</h3>
-                  <p>Avec {room.host_nickname} · {room.member_count}/{room.max_players} joueurs</p>
-                  <RoomBadges playMode={room.play_mode} isAdult={room.is_adult} />
+                  <p>{t('Avec {host} · {count}/{max} joueurs', { host: room.host_nickname, count: room.member_count, max: room.max_players })}</p>
+                  <RoomBadges room={room} />
                 </div>
                 <button
                   className="join-public-button"
@@ -105,7 +126,7 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
                   disabled={activeRoomName !== null || room.member_count >= room.max_players}
                   onClick={() => onJoinPublicRoom(room)}
                 >
-                  {room.member_count >= room.max_players ? 'Complète' : 'Rejoindre'}
+                  {room.member_count >= room.max_players ? t('Complète') : t('Rejoindre')}
                 </button>
               </article>
             ))}

@@ -5,6 +5,7 @@ import { enableSound, playWheelTicks } from '../../services/gameAudio'
 import { runRoundAction } from '../../services/supabase/games'
 import { ChallengeResponses } from './ChallengeResponses'
 import { readField, readList, readNumber, readText, type GameProps } from './gameProps'
+import { t } from '../../i18n'
 
 const turnsPerSpin = 6
 const fullSpinDuration = 4200
@@ -31,7 +32,7 @@ export function LuckyWheelGame(props: GameProps) {
   const hasPassed = Boolean(readField(round.round_data, 'passed'))
   const respinsLeft = readNumber(round.round_data, 'respins_left')
   const spins = category ? Math.max(1, readNumber(round.round_data, 'spins')) : 0
-  const playerName = currentPlayer?.nickname ?? 'Le joueur désigné'
+  const playerName = currentPlayer?.nickname ?? t('Le joueur désigné')
 
   // Sans animation si le résultat existait déjà à l'ouverture de la page.
   const [settledSpins, setSettledSpins] = useState(spins)
@@ -95,12 +96,12 @@ export function LuckyWheelGame(props: GameProps) {
         })}
       </ul>}
 
-      {hasPassed && <p className="role-note" role="status">{isCurrentPlayer ? 'Tu passes ton tour. Aucun souci !' : `${playerName} passe son tour.`}</p>}
-      {!hasPassed && !category && <p className="role-note">{isCurrentPlayer ? 'C’est ton tour de lancer la roue.' : `${playerName} doit lancer la roue.`}</p>}
-      {!hasPassed && category && !isSettled && <p className="role-note">La roue tourne…</p>}
+      {hasPassed && <p className="role-note" role="status">{isCurrentPlayer ? t('Tu passes ton tour. Aucun souci !') : t('{name} passe son tour.', { name: playerName })}</p>}
+      {!hasPassed && !category && <p className="role-note">{isCurrentPlayer ? t('C’est ton tour de lancer la roue.') : t('{name} doit lancer la roue.', { name: playerName })}</p>}
+      {!hasPassed && category && !isSettled && <p className="role-note">{t('La roue tourne…')}</p>}
       {!hasPassed && category && isSettled && (
         <div className="wheel-result" ref={result} key={spins} style={{ '--sector': sectors[category]?.color } as CSSProperties}>
-          <p className="role-note">{isCurrentPlayer ? 'À toi de jouer' : `Pour ${playerName}`} : <strong>{getLabel(wheelCategories, category)}</strong></p>
+          <p className="role-note">{isCurrentPlayer ? t('À toi de jouer :') : t('Pour {name} :', { name: playerName })} <strong>{getLabel(wheelCategories, category)}</strong></p>
           <h3 className="round-prompt" role="status">{text}</h3>
           <ChallengeResponses {...props} />
         </div>
@@ -108,9 +109,9 @@ export function LuckyWheelGame(props: GameProps) {
 
       {isCurrentPlayer && !hasPassed && isSettled && (
         <div className="choice-action-list">
-          {!category && <button className="start-button" type="button" disabled={isAction} onClick={spin}>Lancer la roue</button>}
-          {category && respinsLeft > 0 && <button className="leave-button" type="button" disabled={isAction} onClick={spin}>Relancer la roue ({respinsLeft})</button>}
-          <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => runRoundAction('pass_challenge', round.id))}>Passer</button>
+          {!category && <button className="start-button" type="button" disabled={isAction} onClick={spin}>{t('Lancer la roue')}</button>}
+          {category && respinsLeft > 0 && <button className="leave-button" type="button" disabled={isAction} onClick={spin}>{t('Relancer la roue ({count})', { count: respinsLeft })}</button>}
+          <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => runRoundAction('pass_challenge', round.id))}>{t('Passer')}</button>
         </div>
       )}
     </>

@@ -3,8 +3,9 @@ import { Lightbulb } from 'lucide-react'
 import { runRoundAction, type PublicGameRoundRow } from '../../services/supabase/games'
 import { readField, readList, readText } from './gameProps'
 import { useSecondsLeft } from './useSecondsLeft'
+import { t, type Message } from '../../i18n'
 
-const defaultHelp = 'Les indices arrivent avec le temps : nombre de lettres, description, puis lettres du mot.'
+const defaultHelp: Message = 'Les indices arrivent avec le temps : nombre de lettres, description, puis lettres du mot.'
 const separators = ' -’\''
 
 /** Demande l'indice à l'heure prévue. Le serveur refuse de le donner en avance. */
@@ -26,7 +27,7 @@ function NextHint({ roundId, at, onRefresh }: { roundId: string, at: string, onR
   }, [isDue, roundId, onRefresh])
 
   if (secondsLeft === null) return null
-  return <span>{isDue ? 'Nouvel indice…' : `Prochain indice dans ${secondsLeft} s`}</span>
+  return <span>{isDue ? t('Nouvel indice…') : t('Prochain indice dans {count} s', { count: secondsLeft })}</span>
 }
 
 export function WordHints({ round, onRefresh }: { round: PublicGameRoundRow, onRefresh: () => void }) {
@@ -41,13 +42,16 @@ export function WordHints({ round, onRefresh }: { round: PublicGameRoundRow, onR
   if (times.length === 0 && clues.length === 0) return null
 
   return (
-    <section className="word-hints" aria-label="Indices">
+    <section className="word-hints" aria-label={t('Indices')}>
       <header>
-        <strong><Lightbulb size={15} aria-hidden="true" /> Indices {hints.length} / {times.length}</strong>
+        <strong><Lightbulb size={15} aria-hidden="true" /> {t('Indices {count} / {total}', { count: hints.length, total: times.length })}</strong>
         {round.status === 'active' && nextAt && <NextHint key={nextAt} roundId={round.id} at={nextAt} onRefresh={onRefresh} />}
       </header>
       {mask && (
-        <p className="word-mask" aria-label={`${[...mask].filter((letter) => !separators.includes(letter)).length} lettres : ${[...mask].map((letter) => letter === '_' ? 'inconnue' : letter).join(', ')}`}>
+        <p className="word-mask" aria-label={t('{count} lettres : {letters}', {
+          count: [...mask].filter((letter) => !separators.includes(letter)).length,
+          letters: [...mask].map((letter) => letter === '_' ? t('inconnue') : letter).join(', '),
+        })}>
           {[...mask].map((letter, index) => (
             <span key={index} className={separators.includes(letter) ? 'is-separator' : undefined}>{letter === '_' ? '' : letter}</span>
           ))}
@@ -57,7 +61,7 @@ export function WordHints({ round, onRefresh }: { round: PublicGameRoundRow, onR
         {automaticClues.map((clue) => <li key={clue}>{clue}</li>)}
         {clues.map((clue, index) => <li key={index} className="is-presenter">{clue}</li>)}
       </ul>
-      {hints.length === 0 && clues.length === 0 && <p>{defaultHelp}</p>}
+      {hints.length === 0 && clues.length === 0 && <p>{t(defaultHelp)}</p>}
     </section>
   )
 }

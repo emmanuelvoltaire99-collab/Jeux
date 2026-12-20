@@ -17,6 +17,7 @@ export type RoomRow = {
   game_ids: string[]
   play_mode: 'in_person' | 'online'
   is_adult: boolean
+  language: 'fr' | 'en'
   created_at: string
   started_at: string | null
   finished_at: string | null
@@ -137,6 +138,7 @@ export interface Database {
           p_avatar_key?: string
           p_play_mode?: 'in_person' | 'online'
           p_is_adult?: boolean
+          p_language?: 'fr' | 'en'
         }
         Returns: { room_id: string; join_code: string }[]
       }
@@ -169,6 +171,7 @@ export interface Database {
           created_at: string
           play_mode: 'in_person' | 'online'
           is_adult: boolean
+          language: 'fr' | 'en'
         }[]
       }
       leave_room: {

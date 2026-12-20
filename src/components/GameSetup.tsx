@@ -4,6 +4,7 @@ import { adultLevels, contentLevels, musicSources, wheelCategories, type Option 
 import type { GameSessionGameRow } from '../services/supabase/database.types'
 import { startGame } from '../services/supabase/games'
 import type { RunAction } from './games/gameProps'
+import { t } from '../i18n'
 
 type GameSetupProps = {
   games: GameSessionGameRow[]
@@ -28,7 +29,7 @@ function ToggleList({ legend, options, selected, onChange }: {
             checked={selected.includes(option.id)}
             onChange={(event) => onChange(event.target.checked ? [...selected, option.id] : selected.filter((id) => id !== option.id))}
           />
-          {option.label}
+          {t(option.label)}
         </label>
       ))}
     </fieldset>
@@ -86,37 +87,37 @@ export function GameSetup({ games, isAdult, isAction, onAction }: GameSetupProps
             }}
           >
             {definition && <img src={definition.image} alt="" width="768" height="768" />}
-            {definition?.title ?? game.game_id}
+            {definition ? t(definition.title) : game.game_id}
           </button>
         })}
       </div>
 
       {selected && (
         <div className="game-settings">
-          <NumberSelect label="Nombre de manches" value={roundCount} options={[1, 2, 3, 4, 5]} onChange={setRoundCount} />
+          <NumberSelect label={t('Nombre de manches')} value={roundCount} options={[1, 2, 3, 4, 5]} onChange={setRoundCount} />
           {selected.game_id === 'lucky-wheel' && (
             <>
-              <NumberSelect label="Relances par joueur" value={maxRespins} options={[0, 1, 2, 3]} onChange={setMaxRespins} />
-              <ToggleList legend="Catégories de la roue" options={wheelCategories} selected={categories} onChange={setCategories} />
+              <NumberSelect label={t('Relances par joueur')} value={maxRespins} options={[0, 1, 2, 3]} onChange={setMaxRespins} />
+              <ToggleList legend={t('Catégories de la roue')} options={wheelCategories} selected={categories} onChange={setCategories} />
             </>
           )}
-          {hasLevels && <ToggleList legend={isAdult ? 'Niveaux 18+' : 'Niveaux de contenu'} options={isAdult ? adultLevels : contentLevels} selected={levels} onChange={setLevels} />}
+          {hasLevels && <ToggleList legend={isAdult ? t('Niveaux 18+') : t('Niveaux de contenu')} options={isAdult ? adultLevels : contentLevels} selected={levels} onChange={setLevels} />}
           {selected.game_id === 'music-quiz' && (
             <>
-              <ToggleList legend="Sélection musicale" options={musicSources} selected={sources} onChange={setSources} />
-              <NumberSelect label="Temps par chanson" value={duration} options={[30, 60, 90, 120, 180]} unit=" secondes" onChange={setDuration} />
-              <p className="role-note">Les chansons se devinent avec des indices, sans extrait. Seules les mélodies s’écoutent.</p>
+              <ToggleList legend={t('Sélection musicale')} options={musicSources} selected={sources} onChange={setSources} />
+              <NumberSelect label={t('Temps par chanson')} value={duration} options={[30, 60, 90, 120, 180]} unit={` ${t('secondes')}`} onChange={setDuration} />
+              <p className="role-note">{t('Les chansons se devinent avec des indices, sans extrait. Seules les mélodies s’écoutent.')}</p>
             </>
           )}
           {selected.game_id === 'word-guess' && (
             <>
-              <NumberSelect label="Temps par mot" value={duration} options={[30, 60, 90, 120, 180]} unit=" secondes" onChange={setDuration} />
-              <NumberSelect label="Changements de mot" value={maxPasses} options={[0, 1, 2, 3]} onChange={setMaxPasses} />
-              <p className="role-note">Cinq indices apparaissent au fil du temps, jusqu’à la moitié des lettres du mot.</p>
+              <NumberSelect label={t('Temps par mot')} value={duration} options={[30, 60, 90, 120, 180]} unit={` ${t('secondes')}`} onChange={setDuration} />
+              <NumberSelect label={t('Changements de mot')} value={maxPasses} options={[0, 1, 2, 3]} onChange={setMaxPasses} />
+              <p className="role-note">{t('Cinq indices apparaissent au fil du temps, jusqu’à la moitié des lettres du mot.')}</p>
             </>
           )}
-          {selected.game_id === 'truth-or-dare' && <NumberSelect label="Remplacements par tour" value={maxReplacements} options={[0, 1, 2, 3]} onChange={setMaxReplacements} />}
-          <button className="start-button" type="button" disabled={isAction || isIncomplete} onClick={() => onAction(() => startGame(selected.id, roundCount, settings))}>Lancer ce jeu</button>
+          {selected.game_id === 'truth-or-dare' && <NumberSelect label={t('Remplacements par tour')} value={maxReplacements} options={[0, 1, 2, 3]} onChange={setMaxReplacements} />}
+          <button className="start-button" type="button" disabled={isAction || isIncomplete} onClick={() => onAction(() => startGame(selected.id, roundCount, settings))}>{t('Lancer ce jeu')}</button>
         </div>
       )}
     </>

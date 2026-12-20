@@ -6,9 +6,11 @@ import type { GameContentRow } from '../services/supabase/database.types'
 import { addCustomContent, deleteCustomContent, listCustomContent } from '../services/supabase/games'
 import type { RoomSnapshot } from '../services/supabase/rooms'
 import { readText } from './games/gameProps'
+import { t, translate } from '../i18n'
 
 function getGameTitle(gameId: string): string {
-  return gameCatalog.find((game) => game.id === gameId)?.title ?? gameId
+  const game = gameCatalog.find((item) => item.id === gameId)
+  return game ? t(game.title) : gameId
 }
 
 /** Questions et défis ajoutés par les joueurs, propres à la salle. */
@@ -41,7 +43,7 @@ export function CustomContent({ room, gameIds }: { room: RoomSnapshot, gameIds: 
       await action?.()
       await reload()
     } catch (caught: unknown) {
-      setError((caught as { message?: string }).message ?? 'Une erreur est survenue.')
+      setError((caught as { message?: string }).message ?? t('Une erreur est survenue.'))
     } finally {
       setIsBusy(false)
     }
@@ -59,34 +61,34 @@ export function CustomContent({ room, gameIds }: { room: RoomSnapshot, gameIds: 
 
   return (
     <details className="custom-content" onToggle={(event) => { if (event.currentTarget.open) void run() }}>
-      <summary>Ajouter vos propres questions et défis</summary>
+      <summary>{t('Ajouter vos propres questions et défis')}</summary>
       <form onSubmit={handleSubmit}>
-        <label>Jeu
+        <label>{t('Jeu')}
           <select value={gameId} onChange={(event) => setChosenGameId(event.target.value)}>
             {games.map((id) => <option key={id} value={id}>{getGameTitle(id)}</option>)}
           </select>
         </label>
         {types.length > 1 && (
-          <label>Type
+          <label>{t('Type')}
             <select value={type} onChange={(event) => setChosenType(event.target.value)}>
-              {types.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              {types.map((item) => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
             </select>
           </label>
         )}
         {gameId === 'never-have-i-ever' && (
-          <label>Niveau
+          <label>{t('Niveau')}
             <select value={level} onChange={(event) => setLevel(event.target.value)}>
-              {contentLevels.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              {contentLevels.map((item) => <option key={item.id} value={item.id}>{t(item.label)}</option>)}
             </select>
           </label>
         )}
-        <label>Texte
-          <input value={text} onChange={(event) => setText(event.target.value)} minLength={5} maxLength={160} required placeholder="Ton idée" autoComplete="off" />
+        <label>{t('Texte')}
+          <input value={text} onChange={(event) => setText(event.target.value)} minLength={5} maxLength={160} required placeholder={t('Ton idée')} autoComplete="off" />
         </label>
-        <p className="role-note">Rien de dangereux, d’humiliant, d’illégal ou d’intrusif. L’hôte peut retirer un contenu.</p>
-        <button className="start-button" type="submit" disabled={isBusy}>Ajouter</button>
+        <p className="role-note">{t('Rien de dangereux, d’humiliant, d’illégal ou d’intrusif. L’hôte peut retirer un contenu.')}</p>
+        <button className="start-button" type="submit" disabled={isBusy}>{t('Ajouter')}</button>
       </form>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className="form-error" role="alert">{translate(error)}</p>}
       {items.length > 0 && (
         <ul>
           {items.map((item) => {
@@ -95,7 +97,7 @@ export function CustomContent({ room, gameIds }: { room: RoomSnapshot, gameIds: 
               <li key={item.id}>
                 <span><small>{getGameTitle(item.game_id)}{detail ? ` · ${detail}` : ''}</small>{readText(item.payload, 'text')}</span>
                 {(isHost || item.created_by_member_id === currentMember?.id) && (
-                  <button type="button" aria-label="Supprimer ce contenu" disabled={isBusy} onClick={() => void run(() => deleteCustomContent(item.id))}><Trash2 size={16} /></button>
+                  <button type="button" aria-label={t('Supprimer ce contenu')} disabled={isBusy} onClick={() => void run(() => deleteCustomContent(item.id))}><Trash2 size={16} /></button>
                 )}
               </li>
             )

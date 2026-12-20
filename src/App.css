@@ -352,3 +352,38 @@ main section > h2 { margin:0 0 26px; color:var(--ink); font:500 36px/1.15 Georgi
   .mobile-nav button { height:52px; border:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:var(--secondary); background:transparent; font-size:12px; }
   .mobile-nav button.active { color:var(--accent); }
 }
+
+/* Guide : où en est la partie, et quoi faire maintenant. */
+.guide { display:grid; gap:12px; margin:18px 0; padding:14px 16px; border:1px solid var(--border); border-radius:18px; background:var(--surface); }
+.guide-steps { display:flex; gap:6px; margin:0; padding:0; list-style:none; }
+.guide-steps li { flex:1; display:flex; align-items:center; gap:7px; padding-bottom:9px; border-bottom:3px solid var(--border); color:var(--secondary); font-size:13px; font-weight:700; }
+.guide-steps li > span { flex:0 0 auto; display:grid; place-items:center; width:21px; height:21px; border-radius:50%; background:var(--tint); color:var(--accent); font-size:12px; }
+.guide-steps .is-done { border-color:var(--gray); }
+.guide-steps [aria-current] { border-color:var(--accent); color:var(--ink); }
+.guide-steps [aria-current] > span { background:var(--accent); color:var(--surface); }
+.guide-task { display:flex; align-items:center; gap:10px; margin:0; color:var(--secondary); font-size:15px; line-height:1.45; }
+.guide-task svg { flex:0 0 auto; }
+.guide-task strong { margin-right:4px; color:var(--accent); }
+.guide.is-my-turn { border-color:var(--accent); }
+.is-my-turn .guide-task { color:var(--ink); font-weight:600; }
+.is-my-turn .guide-task svg { color:var(--accent); }
+.nav-icon { position:relative; display:grid; }
+.nav-icon.has-dot::after { content:""; position:absolute; top:-3px; right:-5px; width:10px; height:10px; border:2px solid var(--surface); border-radius:50%; background:#b4586f; }
+.top-actions .language-button { font-size:14px; font-weight:750; }
+.language-fieldset { grid-template-columns:1fr 1fr; }
+.how-section { padding-top:34px; }
+.how-section ol { counter-reset:how; display:grid; grid-template-columns:repeat(3,1fr); gap:26px; margin:20px 0 0; padding:0; list-style:none; }
+.how-section li { counter-increment:how; position:relative; padding-left:52px; }
+.how-section li::before { content:counter(how); position:absolute; left:0; top:0; display:grid; place-items:center; width:38px; height:38px; border-radius:50%; color:var(--accent); background:var(--tint); font:500 19px Georgia,serif; }
+.how-section h3 { margin:0; color:var(--ink); font-size:17px; }
+.how-section p { margin:5px 0 0; color:var(--secondary); font-size:15px; line-height:1.5; }
+@media (max-width:720px) {
+  .how-section ol { grid-template-columns:1fr; gap:18px; }
+  .guide-steps li { flex-direction:column; gap:5px; text-align:center; font-size:12px; }
+}
+.how-section { padding-bottom:26px; }
+@media (max-width:400px) {
+  .topbar .top-actions { gap:5px; }
+  .topbar .icon-button { width:40px; height:40px; }
+  .topbar .brand-name { font-size:14px; letter-spacing:.02em; }
+}

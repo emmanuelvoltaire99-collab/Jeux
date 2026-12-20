@@ -14,6 +14,8 @@ import {
 import { deletePhotos } from '../services/supabase/photos'
 import { gameCatalog } from '../data/gameCatalog'
 import { adultLevels, contentLevels, getLabel } from '../data/gameOptions'
+import { getGameGuide } from '../guide'
+import { GuideBanner } from './GuideBanner'
 import { Avatar } from './Avatar'
 import { RoomBadges } from './RoomBadges'
 import { CustomContent } from './CustomContent'
@@ -31,6 +33,7 @@ import { BestFriendsQuizGame } from './games/BestFriendsQuizGame'
 import { MusicQuizGame } from './games/MusicQuizGame'
 import { MostLikelyGame } from './games/MostLikelyGame'
 import { TruthOrDareGame } from './games/TruthOrDareGame'
+import { t, type Message } from '../i18n'
 
 export type GameRoomProps = {
   room: RoomSnapshot
@@ -61,7 +64,7 @@ const personalGames = ['never-have-i-ever', 'most-likely', 'best-friends-quiz']
 /** Jeux où le joueur désigné ne répond pas. */
 const presenterGames = ['photo-mystery', 'word-guess']
 
-const roundStatusLabels = {
+const roundStatusLabels: Record<string, Message> = {
   ready: 'En préparation',
   active: 'En cours',
   locked: 'Verrouillée',
@@ -96,6 +99,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
   const isChallenge = challengeGames.includes(gameId)
   const isChallengePlayed = readText(round?.round_data, 'text') !== null || Boolean(readField(round?.round_data, 'passed'))
   const GameView = gameViews[gameId]
+  const guide = getGameGuide(room, snapshot)
 
   // Une fois Photo Mystère terminé, chaque présentateur efface ses propres photos.
   const photoGame = snapshot.games.find((game) => game.game_id === 'photo-mystery')
@@ -108,34 +112,39 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
     if (myFinishedPhotos) void deletePhotos(roomId, myFinishedPhotos.split(',')).catch(() => undefined)
   }, [roomId, myFinishedPhotos])
 
-  let title = gameCatalog.find((game) => game.id === gameId)?.title ?? 'Sélection des jeux'
-  if (isFinished) title = 'La soirée est terminée'
+  const definition = gameCatalog.find((game) => game.id === gameId)
+  let title = definition ? t(definition.title) : t('Sélection des jeux')
+  if (isFinished) title = t('La soirée est terminée')
 
   return (
-    <section className="game-room" aria-label="Salle de jeu">
+    <section className="game-room" aria-label={t('Salle de jeu')}>
       <header className="game-room-header">
         <div>
           <span className="section-kicker">{room.room.name}</span>
           <h2>{title}</h2>
-          <RoomBadges playMode={room.room.play_mode} isAdult={room.room.is_adult} />
+          <RoomBadges room={room.room} />
         </div>
         <div className="game-room-actions">
-          {activeGame && !isFinished && <button className="leave-button" type="button" onClick={() => onShowRules(gameId)}><BookOpen size={15} aria-hidden="true" /> Règles</button>}
-          {isHost && !isFinished && <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => finishSession(snapshot.session.id))}>Terminer la session</button>}
-          <button className="leave-button" type="button" onClick={onLeave}>Quitter</button>
+          {activeGame && !isFinished && <button className="leave-button" type="button" onClick={() => onShowRules(gameId)}><BookOpen size={15} aria-hidden="true" /> {t('Règles')}</button>}
+          {isHost && !isFinished && <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => finishSession(snapshot.session.id))}>{t('Terminer la session')}</button>}
+          <button className="leave-button" type="button" onClick={onLeave}>{t('Quitter')}</button>
         </div>
       </header>
 
+      {guide && <GuideBanner guide={guide} />}
+
       {error && <p className="room-message" role="alert">{error}</p>}
 
-      {isFinished && <p className="role-note">Merci d’avoir joué ! Quitte la salle pour en créer ou en rejoindre une autre.</p>}
+      {isFinished && <p className="role-note">{t('Merci d’avoir joué ! Quitte la salle pour en créer ou en rejoindre une autre.')}</p>}
 
       {!isFinished && !activeGame && (
         <div className="game-selection">
-          <h3>{pendingGames.length > 0 ? 'Choisis le prochain jeu' : 'Tous les jeux sont terminés'}</h3>
-          {pendingGames.length > 0 && (isHost
-            ? <GameSetup games={pendingGames} isAdult={room.room.is_adult} isAction={isAction} onAction={onAction} />
-            : <p className="role-note">L’hôte choisit le prochain jeu.</p>)}
+          {isHost && pendingGames.length > 0 && (
+            <>
+              <h3>{t('Choisis le prochain jeu')}</h3>
+              <GameSetup games={pendingGames} isAdult={room.room.is_adult} isAction={isAction} onAction={onAction} />
+            </>
+          )}
           <CustomContent room={room} gameIds={pendingGames.map((game) => game.game_id)} />
         </div>
       )}
@@ -144,11 +153,13 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
         <div className="game-view">
           {round ? (
             <div className="round-status">
-              <span>Manche {round.round_number} / {activeGame.round_count}{detail ? ` · ${detail}` : ''}</span>
+              <span>{t('Manche {count} / {total}', { count: round.round_number, total: activeGame.round_count })}{detail ? ` · ${detail}` : ''}</span>
               {endsAt && <Countdown key={endsAt} endsAt={endsAt} onExpire={isHost ? () => onAction(() => lockRound(round.id)) : undefined} />}
-              <strong>{roundStatusLabels[round.status]}</strong>
+              <strong>{t(roundStatusLabels[round.status])}</strong>
             </div>
-          ) : <p className="role-note">{room.room.is_adult && levels.length > 0 && `Niveaux : ${levels.map((id) => getLabel(levelNames, id)).join(', ')}. `}{isHost ? 'Démarre la première manche quand tout le monde est prêt.' : 'L’hôte va démarrer la première manche.'}</p>}
+          ) : room.room.is_adult && levels.length > 0 && (
+            <p className="role-note">{t('Niveaux : {levels}.', { levels: levels.map((id) => getLabel(levelNames, id)).join(', ') })}</p>
+          )}
 
           {round && prompt && <h3 className="round-prompt">{prompt}</h3>}
 
@@ -184,32 +195,30 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
               answeredIds={readList(round.round_data, 'answered')}
             />
           )}
-          {round?.status === 'locked' && !isHost && <p className="role-note">Les réponses sont verrouillées. L’hôte va les révéler.</p>}
           {round?.status === 'skipped' && gameId === 'best-friends-quiz' && currentPlayer && readList(round.round_data, 'passed_by').includes(currentPlayer.id) && (
-            <p className="role-note" role="status">{currentPlayer.nickname} a passé. Aucun souci, on enchaîne !</p>
+            <p className="role-note" role="status">{t('{name} a passé. Aucun souci, on enchaîne !', { name: currentPlayer.nickname })}</p>
           )}
           {round?.status === 'revealed' && <RoundResults key={round.id} roomId={roomId} round={round} gameId={gameId} currentPlayer={currentPlayer} members={room.members} />}
 
           <div className="round-actions">
             {round?.status === 'active' && !isChallenge && (isHost || (isCurrentPlayer && gameId === 'photo-mystery')) && (
-              <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => lockRound(round.id))}>Verrouiller</button>
+              <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => lockRound(round.id))}>{t('Verrouiller')}</button>
             )}
             {isHost && (
               <>
-                {round?.status === 'active' && isChallenge && <button className="start-button" type="button" disabled={isAction || !isChallengePlayed} onClick={() => onAction(() => runRoundAction('close_round', round.id))}>Terminer la manche</button>}
-                {round?.status === 'locked' && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => revealRound(round.id))}>Révéler</button>}
-                {round && !isRoundOver && <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => skipRound(round.id))}>Passer la manche</button>}
-                {isRoundOver && hasRoundsLeft && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => startNextRound(activeGame.id))}>Démarrer la manche {rounds.length + 1}</button>}
-                {isRoundOver && !hasRoundsLeft && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => finishGame(activeGame.id))}>Terminer le jeu</button>}
+                {round?.status === 'active' && isChallenge && <button className="start-button" type="button" disabled={isAction || !isChallengePlayed} onClick={() => onAction(() => runRoundAction('close_round', round.id))}>{t('Terminer la manche')}</button>}
+                {round?.status === 'locked' && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => revealRound(round.id))}>{t('Révéler')}</button>}
+                {round && !isRoundOver && <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => skipRound(round.id))}>{t('Passer la manche')}</button>}
+                {isRoundOver && hasRoundsLeft && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => startNextRound(activeGame.id))}>{t('Démarrer la manche {count}', { count: rounds.length + 1 })}</button>}
+                {isRoundOver && !hasRoundsLeft && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => finishGame(activeGame.id))}>{t('Terminer le jeu')}</button>}
               </>
             )}
           </div>
-          {!isHost && round && isRoundOver && <p className="role-note">Manche terminée. En attente de l’hôte pour la suite.</p>}
         </div>
       )}
 
-      <div className="game-room-participants" aria-label="Participants présents">
-        {room.members.map((member, index) => <span key={member.id}><Avatar nickname={member.nickname} index={index} />{member.nickname}{member.user_id === room.room.host_id ? ' · Hôte' : ''}</span>)}
+      <div className="game-room-participants" aria-label={t('Participants présents')}>
+        {room.members.map((member, index) => <span key={member.id}><Avatar nickname={member.nickname} index={index} />{member.nickname}{member.user_id === room.room.host_id ? ` · ${t('Hôte')}` : ''}</span>)}
       </div>
     </section>
   )

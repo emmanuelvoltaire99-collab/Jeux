@@ -6,8 +6,9 @@ import { finalStage } from '../../services/supabase/photos'
 import { ResponseList } from './ChallengeResponses'
 import { RoundPhoto } from './RoundPhoto'
 import { readField, readList, readText } from './gameProps'
+import { t, type Message } from '../../i18n'
 
-const choiceLabels: Record<string, string> = { done: 'L’a déjà fait', never: 'Ne l’a jamais fait' }
+const choiceLabels: Record<string, Message> = { done: 'L’a déjà fait', never: 'Ne l’a jamais fait' }
 
 type RoundResultsProps = {
   roomId: string
@@ -18,15 +19,15 @@ type RoundResultsProps = {
 }
 
 function Solution({ gameId, secret }: { gameId: string, secret: RoundResultsData['round']['secret_data'] }) {
-  if (gameId === 'word-guess') return <p>Le mot était : <strong>{readText(secret, 'word')}</strong></p>
-  if (gameId === 'photo-mystery') return <p>La réponse était : <strong>{readText(secret, 'answer')}</strong></p>
+  if (gameId === 'word-guess') return <p>{t('Le mot était :')} <strong>{readText(secret, 'word')}</strong></p>
+  if (gameId === 'photo-mystery') return <p>{t('La réponse était :')} <strong>{readText(secret, 'answer')}</strong></p>
   if (gameId === 'music-quiz') {
     const title = readText(secret, 'title')
     const artist = readText(secret, 'artist')
     return (
       <p>
-        C’était : <strong>{title}</strong>, {artist}
-        {readField(secret, 'hints') && <> · <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${artist} ${title}`)}`} target="_blank" rel="noreferrer">Écouter sur YouTube</a></>}
+        {t('C’était :')} <strong>{title}</strong>, {artist}
+        {readField(secret, 'hints') && <> · <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${artist} ${title}`)}`} target="_blank" rel="noreferrer">{t('Écouter sur YouTube')}</a></>}
       </p>
     )
   }
@@ -35,14 +36,14 @@ function Solution({ gameId, secret }: { gameId: string, secret: RoundResultsData
 
 /** Action ou Vérité et La Roue : tout est déjà public, il n'y a rien à charger. */
 function ChallengeSummary({ round, currentPlayer, members }: RoundResultsProps) {
-  const name = currentPlayer?.nickname ?? 'Le joueur désigné'
+  const name = currentPlayer?.nickname ?? t('Le joueur désigné')
   const label = getLabel(wheelCategories, readText(round.round_data, 'category'))
     ?? getLabel(truthOrDareChoices, readText(round.round_data, 'choice'))
   return (
     <div className="revealed-results" role="status">
-      <span className="section-kicker">Manche terminée</span>
+      <span className="section-kicker">{t('Manche terminée')}</span>
       {readField(round.round_data, 'passed')
-        ? <p>{name} a passé son tour.</p>
+        ? <p>{t('{name} a passé son tour.', { name })}</p>
         : <p>{name}{label ? ` · ${label}` : ''} : <strong>{readText(round.round_data, 'text')}</strong></p>}
       <ResponseList round={round} members={members} />
     </div>
@@ -72,8 +73,8 @@ function SecretResults({ roomId, round, gameId, members }: RoundResultsProps) {
     }
   }, [round.id])
 
-  if (hasError) return <p className="role-note" role="status">Les résultats n’ont pas pu être chargés.</p>
-  if (!results) return <p className="role-note">Chargement des résultats…</p>
+  if (hasError) return <p className="role-note" role="status">{t('Les résultats n’ont pas pu être chargés.')}</p>
+  if (!results) return <p className="role-note">{t('Chargement des résultats…')}</p>
 
   const voteCounts = new Map<string, { nickname: string, voters: string[] }>()
   for (const vote of results.votes) {
@@ -91,25 +92,25 @@ function SecretResults({ roomId, round, gameId, members }: RoundResultsProps) {
 
   return (
     <>
-      {gameId === 'photo-mystery' && <RoundPhoto roomId={roomId} roundId={round.id} stage={finalStage} alt={readText(results.round.secret_data, 'answer') ?? 'Photo révélée'} />}
+      {gameId === 'photo-mystery' && <RoundPhoto roomId={roomId} roundId={round.id} stage={finalStage} alt={readText(results.round.secret_data, 'answer') ?? t('Photo révélée')} />}
       <div className="revealed-results" role="status">
-        <span className="section-kicker">Résultats</span>
+        <span className="section-kicker">{t('Résultats')}</span>
         <Solution gameId={gameId} secret={results.round.secret_data} />
-        {designated.length > 0 && <p>{designated.length > 1 ? 'Égalité entre' : 'Le groupe a désigné'} : <strong>{designated.join(', ')}</strong></p>}
-        {passed.length > 0 && <p>{passed.join(', ')} {passed.length > 1 ? 'ont' : 'a'} passé.</p>}
-        {answers.length === 0 && results.votes.length === 0 && <p>Aucune réponse pour cette manche.</p>}
+        {designated.length > 0 && <p>{designated.length > 1 ? t('Égalité entre :') : t('Le groupe a désigné :')} <strong>{designated.join(', ')}</strong></p>}
+        {passed.length > 0 && <p>{passed.length > 1 ? t('{names} ont passé.', { names: passed.join(', ') }) : t('{names} a passé.', { names: passed.join(', ') })}</p>}
+        {answers.length === 0 && results.votes.length === 0 && <p>{t('Aucune réponse pour cette manche.')}</p>}
         <ul>
           {answers.map((answer) => {
             const choice = readText(answer.answer_data, 'choice')
             return (
               <li key={answer.member_id}>
-                <span>{answer.nickname}{answer.member_id === round.current_player_id ? ' (la vraie réponse)' : ''}</span>
-                <strong>{answer.answer_text ?? (choice ? choiceLabels[choice] : '—')}</strong>
+                <span>{answer.member_id === round.current_player_id ? t('{name} (la vraie réponse)', { name: answer.nickname }) : answer.nickname}</span>
+                <strong>{answer.answer_text ?? (choice ? t(choiceLabels[choice]) : '—')}</strong>
               </li>
             )
           })}
           {results.votes.map((vote) => (
-            <li key={vote.voter_member_id}><span>{vote.voter_nickname} a voté pour</span><strong>{vote.target_nickname}</strong></li>
+            <li key={vote.voter_member_id}><span>{t('{name} a voté pour', { name: vote.voter_nickname })}</span><strong>{vote.target_nickname}</strong></li>
           ))}
         </ul>
       </div>

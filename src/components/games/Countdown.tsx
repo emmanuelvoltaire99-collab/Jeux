@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useSecondsLeft } from './useSecondsLeft'
+import { t } from '../../i18n'
 
 /** Compte à rebours de la manche. `onExpire` n'est appelé qu'une fois. */
 export function Countdown({ endsAt, onExpire }: { endsAt: string, onExpire?: () => void }) {
@@ -15,5 +16,5 @@ export function Countdown({ endsAt, onExpire }: { endsAt: string, onExpire?: () 
   }, [isExpired])
 
   if (secondsLeft === null) return null
-  return <span className="countdown" role="timer">{isExpired ? 'Temps écoulé' : `${secondsLeft} s`}</span>
+  return <span className="countdown" role="timer">{isExpired ? t('Temps écoulé') : `${secondsLeft} s`}</span>
 }

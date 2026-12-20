@@ -1,7 +1,8 @@
 import { submitAnswer } from '../../services/supabase/games'
+import { t, type Message } from '../../i18n'
 import { readText, type GameProps } from './gameProps'
 
-const choices = [
+const choices: { id: string, label: Message }[] = [
   { id: 'done', label: 'Je l’ai déjà fait' },
   { id: 'never', label: 'Je ne l’ai jamais fait' },
 ]
@@ -20,7 +21,7 @@ export function NeverHaveIEverGame({ round, myAnswer, isAction, onAction }: Game
           disabled={isAction || round.status !== 'active'}
           onClick={() => onAction(() => submitAnswer(round.id, null, { choice: choice.id }))}
         >
-          {choice.label}
+          {t(choice.label)}
         </button>
       ))}
     </div>

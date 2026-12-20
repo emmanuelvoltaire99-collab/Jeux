@@ -1,0 +1,131 @@
+import { t, type Message } from './i18n'
+import { readField, readList, readText } from './components/games/gameProps'
+import type { GameSnapshot } from './services/supabase/games'
+import type { RoomSnapshot } from './services/supabase/rooms'
+
+/** Étapes de la partie, dans l'ordre : réunir, choisir, jouer, révéler. */
+export type GuideStep = 0 | 1 | 2 | 3
+
+export type Guide = {
+  step: GuideStep
+  /** Vrai si la partie attend ce joueur. */
+  isMyTurn: boolean
+  text: string
+}
+
+const maxNames = 3
+
+function waitingFor(names: string[]): string {
+  return names.length > maxNames ? t('{count} joueurs', { count: names.length }) : names.join(', ')
+}
+
+const answerTasks: Record<string, Message> = {
+  'never-have-i-ever': 'Réponds en secret : oui, non, ou passe.',
+  'most-likely': 'Vote en secret pour un joueur, ou passe.',
+  'photo-mystery': 'Devine ce que montre la photo.',
+  'word-guess': 'Devine le mot grâce aux indices.',
+  'music-quiz': 'Trouve le titre de la chanson.',
+}
+
+function getHostName({ room, members }: RoomSnapshot): string {
+  return members.find((member) => member.user_id === room.host_id)?.nickname ?? t('L’hôte')
+}
+
+export function getLobbyGuide(snapshot: RoomSnapshot): Guide {
+  if (snapshot.room.host_id !== snapshot.currentUserId) {
+    return { step: 0, isMyTurn: false, text: t('{host} lancera la partie quand tout le monde sera là.', { host: getHostName(snapshot) }) }
+  }
+  return snapshot.members.length < 2
+    ? { step: 0, isMyTurn: true, text: t('Partage le code ou le lien : il faut au moins un autre joueur.') }
+    : { step: 0, isMyTurn: true, text: t('Tout le monde est là ? Lance la partie.') }
+}
+
+/** Dit à ce joueur quoi faire maintenant, ou qui la partie attend. */
+export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide | null {
+  if (snapshot.session.status === 'finished') return null
+
+  const isHost = room.room.host_id === room.currentUserId
+  const host = getHostName(room)
+  const me = room.members.find((member) => member.user_id === room.currentUserId)
+  const game = snapshot.games.find((item) => item.status === 'active')
+
+  const mine = (step: GuideStep, text: string): Guide => ({ step, isMyTurn: true, text })
+  const waiting = (step: GuideStep, text: string): Guide => ({ step, isMyTurn: false, text })
+
+  if (!game) {
+    const hasGames = snapshot.games.some((item) => item.status === 'pending')
+    if (hasGames) {
+      return isHost
+        ? mine(1, t('Choisis le prochain jeu, règle-le, puis lance-le.'))
+        : waiting(1, t('{host} choisit le prochain jeu.', { host }))
+    }
+    return isHost
+      ? mine(3, t('Tous les jeux sont terminés. Tu peux terminer la session.'))
+      : waiting(3, t('Tous les jeux sont terminés.'))
+  }
+
+  const rounds = snapshot.rounds.filter((item) => item.session_game_id === game.id)
+  const round = rounds.at(-1)
+  if (!round || round.status === 'revealed' || round.status === 'skipped') {
+    const step = round ? 3 : 2
+    const count = rounds.length + 1
+    if (rounds.length < game.round_count) {
+      return isHost
+        ? mine(step, t('Démarre la manche {count} quand tout le monde est prêt.', { count }))
+        : waiting(step, t('{host} va démarrer la manche {count}.', { host, count }))
+    }
+    return isHost
+      ? mine(3, t('C’était la dernière manche : termine le jeu pour en choisir un autre.'))
+      : waiting(3, t('C’était la dernière manche. {host} va terminer le jeu.', { host }))
+  }
+
+  if (round.status === 'locked') {
+    return isHost
+      ? mine(3, t('Les réponses sont verrouillées : révèle-les !'))
+      : waiting(3, t('Les réponses sont verrouillées. {host} va les révéler.', { host }))
+  }
+
+  const player = room.members.find((member) => member.id === round.current_player_id)
+  const name = player?.nickname ?? t('Le joueur désigné')
+  const isPlayer = player !== undefined && player.id === me?.id
+
+  if (game.game_id === 'lucky-wheel' || game.game_id === 'truth-or-dare') {
+    const hasPassed = Boolean(readField(round.round_data, 'passed'))
+    const hasChallenge = readText(round.round_data, 'text') !== null
+    if (isPlayer && !hasPassed && !hasChallenge) {
+      return mine(2, game.game_id === 'lucky-wheel'
+        ? t('Lance la roue pour découvrir ton défi.')
+        : t('Choisis Action ou Vérité, ou passe ton tour.'))
+    }
+    if (isPlayer && !hasPassed) return mine(2, t('Relève ton défi, ou passe ton tour.'))
+    if (isHost && (hasPassed || hasChallenge)) return mine(2, t('Quand {name} a fini, termine la manche.', { name }))
+    return waiting(2, t('C’est le tour de {name}.', { name }))
+  }
+
+  if (round.status === 'ready') {
+    return isPlayer
+      ? mine(2, t('Choisis une photo à faire deviner.'))
+      : waiting(2, t('{name} choisit une photo.', { name }))
+  }
+
+  const hasPresenter = game.game_id === 'photo-mystery' || game.game_id === 'word-guess'
+  const answered = readList(round.round_data, 'answered')
+  const missing = room.members.filter((member) => !answered.includes(member.id) && !(hasPresenter && member.id === player?.id))
+
+  if (missing.length === 0) {
+    if (isHost || (isPlayer && hasPresenter)) return mine(3, t('Tout le monde a répondu : verrouille les réponses.'))
+    return waiting(3, t('Tout le monde a répondu. {host} va verrouiller.', { host }))
+  }
+  if (isPlayer && game.game_id === 'photo-mystery') return mine(2, t('Dévoile ta photo peu à peu, puis verrouille.'))
+  if (isPlayer && game.game_id === 'word-guess') return mine(2, t('Fais deviner ton mot aux autres.'))
+  if (missing.some((member) => member.id === me?.id)) {
+    if (game.game_id === 'best-friends-quiz') {
+      return mine(2, isPlayer
+        ? t('Réponds en secret : les autres vont deviner.')
+        : t('Devine ce que {name} a répondu.', { name }))
+    }
+    const task = answerTasks[game.game_id]
+    if (task) return mine(2, t(task))
+  }
+  return waiting(2, t('C’est noté ! On attend encore {names}.', { names: waitingFor(missing.map((member) => member.nickname)) }))
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { downloadPhoto } from '../../services/supabase/photos'
+import { t } from '../../i18n'
 
 type RoundPhotoProps = { roomId: string, roundId: string, stage: number, alt: string }
 
@@ -30,9 +31,9 @@ export function RoundPhoto({ roomId, roundId, stage, alt }: RoundPhotoProps) {
 
   return (
     <div className="round-photo">
-      {url ? <img src={url} alt={alt} /> : !hasError && <p>Chargement de la photo…</p>}
+      {url ? <img src={url} alt={alt} /> : !hasError && <p>{t('Chargement de la photo…')}</p>}
       {hasError && (
-        <p role="alert">La photo n’a pas pu être chargée. <button className="leave-button" type="button" onClick={() => setAttempt(attempt + 1)}>Réessayer</button></p>
+        <p role="alert">{t('La photo n’a pas pu être chargée.')} <button className="leave-button" type="button" onClick={() => setAttempt(attempt + 1)}>{t('Réessayer')}</button></p>
       )}
     </div>
   )

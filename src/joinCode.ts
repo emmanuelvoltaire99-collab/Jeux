@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 // Même alphabet que create_room côté serveur : ni 0, ni 1, ni I, ni O.
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const codeLength = 6
@@ -20,9 +22,9 @@ export function normalizeJoinCode(value: string): string {
 /** Explique pourquoi un code est impossible, ou renvoie une chaîne vide. */
 export function getJoinCodeProblem(code: string): string {
   const missing = codeLength - code.length
-  if (missing > 0) return `Le code comporte ${codeLength} caractères : il en manque ${missing}.`
+  if (missing > 0) return t('Le code comporte {length} caractères : il en manque {missing}.', { length: codeLength, missing })
   const wrong = [...new Set(code)].filter((character) => !alphabet.includes(character))
-  return wrong.length > 0 ? `Un code ne contient jamais 0, 1, I ni O. Vérifie : ${wrong.join(', ')}.` : ''
+  return wrong.length > 0 ? t('Un code ne contient jamais 0, 1, I ni O. Vérifie : {characters}.', { characters: wrong.join(', ') }) : ''
 }
 
 export function getInviteLink(code: string): string {

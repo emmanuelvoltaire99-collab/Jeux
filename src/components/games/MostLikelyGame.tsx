@@ -1,10 +1,11 @@
 import { submitVote } from '../../services/supabase/games'
 import type { GameProps } from './gameProps'
+import { t } from '../../i18n'
 
 export function MostLikelyGame({ round, members, currentMember, myVote, isAction, onAction }: GameProps) {
   return (
     <div className="vote-control">
-      <span>Vote pour un autre joueur</span>
+      <span>{t('Vote pour un autre joueur')}</span>
       <div>
         {members.filter((member) => member.id !== currentMember?.id).map((member) => {
           const isSelected = myVote?.target_member_id === member.id

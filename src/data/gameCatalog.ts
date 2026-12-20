@@ -7,20 +7,21 @@ import bestFriendsQuizImage from '../assets/games/connais-mieux.webp'
 import musicQuizImage from '../assets/games/devine-chanson.webp'
 import mostLikelyImage from '../assets/games/plus-susceptible.webp'
 import truthOrDareImage from '../assets/games/action-verite.webp'
+import type { Message } from '../i18n'
 
 export type GameDefinition = {
   id: string
-  title: string
-  category: string
+  title: Message
+  category: Message
   image: string
   /** Une phrase courte pour l'accueil. */
-  tagline: string
-  description: string
-  objective: string
-  rules: string[]
-  howToPlay: string[]
+  tagline: Message
+  description: Message
+  objective: Message
+  rules: Message[]
+  howToPlay: Message[]
   mechanics: string[]
-  players: string
+  players: Message
 }
 
 export const gameCatalog: GameDefinition[] = [

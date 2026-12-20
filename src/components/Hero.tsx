@@ -3,6 +3,7 @@ import { ArrowRight, Plus } from 'lucide-react'
 import { gameCatalog } from '../data/gameCatalog'
 import { normalizeJoinCode } from '../joinCode'
 import { Moon, Star } from './Brand'
+import { t } from '../i18n'
 
 type HeroProps = {
   activeRoomName: string | null
@@ -41,15 +42,15 @@ export function Hero({ activeRoomName, onCreate, onJoin, onReturnToRoom }: HeroP
 
       <div className="hero-copy">
         <h1>Play together.<br /><em>Laugh together.</em></h1>
-        <p>{gameCatalog.length} jeux pour animer la soirée, dans la même pièce ou chacun chez soi. De 2 à 30 joueurs, directement sur vos téléphones.</p>
+        <p>{t('{count} jeux pour animer la soirée, dans la même pièce ou chacun chez soi. De 2 à 30 joueurs, directement sur vos téléphones.', { count: gameCatalog.length })}</p>
         {activeRoomName ? (
-          <button className="primary-button" type="button" onClick={onReturnToRoom}><ArrowRight size={20} /> Revenir dans « {activeRoomName} »</button>
+          <button className="primary-button" type="button" onClick={onReturnToRoom}><ArrowRight size={20} /> {t('Revenir dans « {room} »', { room: activeRoomName })}</button>
         ) : (
           <div className="hero-actions">
-            <button className="primary-button" type="button" onClick={onCreate}><Plus size={20} /> Créer une partie</button>
+            <button className="primary-button" type="button" onClick={onCreate}><Plus size={20} /> {t('Créer une partie')}</button>
             <form className="hero-code" onSubmit={handleSubmit}>
-              <input value={code} onChange={(event) => setCode(normalizeJoinCode(event.target.value))} aria-label="Code reçu" placeholder="Code reçu" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
-              <button type="submit">Rejoindre <ArrowRight size={17} /></button>
+              <input value={code} onChange={(event) => setCode(normalizeJoinCode(event.target.value))} aria-label={t('Code reçu')} placeholder={t('Code reçu')} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+              <button type="submit">{t('Rejoindre')} <ArrowRight size={17} /></button>
             </form>
           </div>
         )}

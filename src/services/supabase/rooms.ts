@@ -16,6 +16,7 @@ export interface CreateRoomInput {
   nickname: string
   playMode: RoomRow['play_mode']
   isAdult: boolean
+  language: RoomRow['language']
 }
 
 export interface PublicRoom {
@@ -27,6 +28,7 @@ export interface PublicRoom {
   created_at: string
   play_mode: RoomRow['play_mode']
   is_adult: boolean
+  language: RoomRow['language']
 }
 
 /** Vrai si la salle attend une confirmation de majorité (voir join_room_internal). */
@@ -39,7 +41,7 @@ async function loadRoom(roomId: string): Promise<RoomSnapshot> {
   const [roomResult, memberResult] = await Promise.all([
     supabase
       .from('rooms')
-      .select('id,host_id,name,visibility,status,max_players,game_ids,play_mode,is_adult,created_at,started_at,finished_at')
+      .select('id,host_id,name,visibility,status,max_players,game_ids,play_mode,is_adult,language,created_at,started_at,finished_at')
       .eq('id', roomId)
       .single(),
     supabase
@@ -76,6 +78,7 @@ export async function createRoom(
     p_avatar_key: 'moon',
     p_play_mode: input.playMode,
     p_is_adult: input.isAdult,
+    p_language: input.language,
   })
 
   if (error) throw error

@@ -83,6 +83,21 @@ Niveaux adultes (`game_content.difficulty`) : `easy` Piquant, `medium` Osé, `ha
 Sans filtre. Catégorie et tags sont dans `game_content.payload`. Chacun peut passer
 sans pénalité : `pass_challenge` pour un tour, `pass_answer` pour une réponse.
 
+## Guide et langues
+
+Un bandeau (`src/guide.ts`, `GuideBanner`) montre l’étape en cours et dit à chaque
+joueur ce qu’il doit faire, ou qui la partie attend. Sur mobile, un point signale
+l’onglet « Salle » quand c’est son tour.
+
+Le site existe en français et en anglais (`src/i18n`) :
+
+- **L’interface** suit la langue du navigateur, puis le choix fait avec le bouton
+  FR / EN, propre à chaque appareil. Le texte français sert de clé : un texte
+  passé à `t()` sans traduction dans `en.ts` fait échouer la compilation.
+- **Les questions** suivent la langue de la salle (`rooms.language`), choisie par
+  l’hôte à la création : tous les joueurs reçoivent la même question. Chaque contenu
+  intégré existe dans les deux langues (`game_content.language`).
+
 ## Jeux
 
 Les huit jeux sont jouables, de 1 à 5 manches, sans score ni classement. L’hôte

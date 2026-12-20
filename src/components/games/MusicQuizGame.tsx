@@ -5,6 +5,7 @@ import { getClockOffset, runRoundAction } from '../../services/supabase/games'
 import { AnswerForm } from './AnswerForm'
 import { WordHints } from './WordHints'
 import { readList, readNumber, readText, type GameProps } from './gameProps'
+import { t } from '../../i18n'
 
 export function MusicQuizGame(props: GameProps) {
   const { round, members, currentMember, onRefresh } = props
@@ -13,18 +14,18 @@ export function MusicQuizGame(props: GameProps) {
 
   return (
     <>
-      {solvers.length > 0 && <p className="success-note" role="status">Trouvé par {solvers.join(', ')} !</p>}
+      {solvers.length > 0 && <p className="success-note" role="status">{t('Trouvé par {names} !', { names: solvers.join(', ') })}</p>}
       {readText(round.round_data, 'melody')
         ? <MelodyPlayer {...props} />
         : (
           <>
-            <p className="role-note">Retrouve le titre de la chanson. Les indices sont de plus en plus précis.</p>
+            <p className="role-note">{t('Retrouve le titre de la chanson. Les indices sont de plus en plus précis.')}</p>
             <WordHints round={round} onRefresh={onRefresh} />
           </>
         )}
       {currentMember && solvedBy.includes(currentMember.id)
-        ? <p className="success-note">Bravo, c’est le bon titre. Garde-le pour toi !</p>
-        : <AnswerForm {...props} label="Ta proposition" placeholder="Titre de la chanson" />}
+        ? <p className="success-note">{t('Bravo, c’est le bon titre. Garde-le pour toi !')}</p>
+        : <AnswerForm {...props} label={t('Ta proposition')} placeholder={t('Titre de la chanson')} />}
     </>
   )
 }
@@ -48,7 +49,7 @@ function MelodyPlayer({ round, isHost, isAction, onAction }: GameProps) {
         setError('')
       })
       .catch(() => {
-        if (active) setError('L’extrait n’a pas pu être lu. Demande à l’hôte de le relancer.')
+        if (active) setError(t('L’extrait n’a pas pu être lu. Demande à l’hôte de le relancer.'))
       })
     return () => {
       active = false
@@ -62,18 +63,18 @@ function MelodyPlayer({ round, isHost, isAction, onAction }: GameProps) {
         setIsReady(true)
         setError('')
       })
-      .catch(() => setError('Le son est bloqué. Vérifie le volume et les réglages du navigateur.'))
+      .catch(() => setError(t('Le son est bloqué. Vérifie le volume et les réglages du navigateur.')))
   }
 
   return (
     <>
       <p className="role-note">
-        {playAt ? 'Écoute l’extrait, puis propose le titre.' : 'Active le son : l’hôte lancera l’extrait pour tout le monde.'}
+        {playAt ? t('Écoute l’extrait, puis propose le titre.') : t('Active le son : l’hôte lancera l’extrait pour tout le monde.')}
       </p>
       <div className="choice-action-list">
-        {!isReady && <button className="start-button" type="button" onClick={handleEnableSound}><Volume2 size={16} /> Activer le son</button>}
+        {!isReady && <button className="start-button" type="button" onClick={handleEnableSound}><Volume2 size={16} /> {t('Activer le son')}</button>}
         {isHost && round.status === 'active' && (
-          <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => runRoundAction('play_clip', round.id))}>{playAt ? 'Rejouer l’extrait' : 'Lancer l’extrait'}</button>
+          <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => runRoundAction('play_clip', round.id))}>{playAt ? t('Rejouer l’extrait') : t('Lancer l’extrait')}</button>
         )}
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}

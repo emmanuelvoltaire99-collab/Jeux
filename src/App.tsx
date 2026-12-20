@@ -36,13 +36,15 @@ import {
 import { keepInSync } from './services/resync'
 import { getInviteLink, getJoinCodeProblem, normalizeJoinCode, takeInviteCode } from './joinCode'
 import { goTo, useRoute } from './route'
-import { playModes } from './data/gameOptions'
+import { playModes, roomLanguages } from './data/gameOptions'
 import type { RoomRow } from './services/supabase/database.types'
 import { Brand } from './components/Brand'
 import { HomePage } from './components/HomePage'
 import { Lobby } from './components/Lobby'
 import { GameRoom } from './components/GameRoom'
 import './App.css'
+import { setLanguage, t, translate, useLanguage, type Language, type Message } from './i18n'
+import { getGameGuide } from './guide'
 
 type ModalType = 'create' | 'join' | 'profile' | 'game' | null
 type RoomVisibility = 'private' | 'public'
@@ -57,10 +59,10 @@ function getErrorMessage(error: unknown): string {
   ) {
     return error.message
   }
-  return 'Une erreur inattendue est survenue. Réessaie.'
+  return t('Une erreur inattendue est survenue. Réessaie.')
 }
 
-const playModeHints: Record<string, string> = {
+const playModeHints: Record<string, Message> = {
   in_person: 'Vous êtes réunis : défis à voix haute, en mouvement et entre voisins',
   online: 'Chacun chez soi : questions et défis à relever par écrit',
 }
@@ -104,6 +106,7 @@ const inviteCode = takeInviteCode()
 
 function App() {
   const route = useRoute()
+  const language = useLanguage()
   const [isRestoring, setIsRestoring] = useState(() => readSavedRoom() !== null)
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [modal, setModal] = useState<ModalType>(inviteCode ? 'join' : null)
@@ -112,6 +115,9 @@ function App() {
   const [joinCodeInput, setJoinCodeInput] = useState(inviteCode)
   const [visibility, setVisibility] = useState<RoomVisibility>('private')
   const [playMode, setPlayMode] = useState<RoomRow['play_mode']>('in_person')
+  // Sans choix explicite, la salle suit la langue de l'interface.
+  const [chosenRoomLanguage, setChosenRoomLanguage] = useState<Language | null>(null)
+  const roomLanguage = chosenRoomLanguage ?? language
   const [isAdult, setIsAdult] = useState(false)
   const [needsAdultConfirmation, setNeedsAdultConfirmation] = useState(false)
   const [isAdultConfirmed, setIsAdultConfirmed] = useState(false)
@@ -162,6 +168,7 @@ function App() {
   }, [route])
 
   const activeRoomId = roomSnapshot?.room.id
+  const gameGuide = roomSnapshot && gameSnapshot ? getGameGuide(roomSnapshot, gameSnapshot) : null
 
   // Évite qu'une restauration lente remplace une salle rejointe entre-temps.
   const hasEnteredRoom = useRef(false)
@@ -328,7 +335,7 @@ function App() {
     event.preventDefault()
     setFormError('')
     if (selectedGameIds.length === 0) {
-      setFormError('Sélectionne au moins un jeu pour continuer.')
+      setFormError(t('Sélectionne au moins un jeu pour continuer.'))
       return
     }
 
@@ -342,6 +349,7 @@ function App() {
         nickname,
         playMode,
         isAdult,
+        language: roomLanguage,
       })
       enterRoom(created.snapshot, created.joinCode)
     } catch (error: unknown) {
@@ -378,7 +386,7 @@ function App() {
     setFormError('')
     const savedNickname = nickname.trim()
     if (savedNickname.length < 2) {
-      setFormError('Le pseudo doit contenir au moins 2 caractères.')
+      setFormError(t('Le pseudo doit contenir au moins 2 caractères.'))
       return
     }
 
@@ -453,26 +461,29 @@ function App() {
       await navigator.clipboard.writeText(text)
       setRoomError(confirmation)
     } catch {
-      setRoomError('Copie impossible. Sélectionne le code pour le copier manuellement.')
+      setRoomError(t('Copie impossible. Sélectionne le code pour le copier manuellement.'))
     }
   }
 
   return (
     <div className={route === 'home' ? 'app-shell is-home' : 'app-shell'}>
       <header className="topbar">
-        <button className="brand" type="button" aria-label="Accueil PYJAMA PARTY" onClick={showHome}>
+        <button className="brand" type="button" aria-label={t('Accueil PYJAMA PARTY')} onClick={showHome}>
           <Brand />
         </button>
-        <nav className="top-actions" aria-label="Navigation principale">
-          <button className="icon-button" type="button" aria-label={theme === 'light' ? 'Activer le thème sombre' : 'Activer le thème clair'} onClick={toggleTheme}>
+        <nav className="top-actions" aria-label={t('Navigation principale')}>
+          <button className="icon-button language-button" type="button" lang={language === 'fr' ? 'en' : 'fr'} aria-label={language === 'fr' ? 'Switch to English' : 'Passer en français'} onClick={() => setLanguage(language === 'fr' ? 'en' : 'fr')}>
+            {language === 'fr' ? 'EN' : 'FR'}
+          </button>
+          <button className="icon-button" type="button" aria-label={theme === 'light' ? t('Activer le thème sombre') : t('Activer le thème clair')} onClick={toggleTheme}>
             {theme === 'light' ? <Moon size={19} /> : <Sun size={19} />}
           </button>
-          <button className="profile-button" type="button" aria-label="Ouvrir le profil" onClick={() => openModal('profile')}><UserRound size={18} /></button>
+          <button className="profile-button" type="button" aria-label={t('Ouvrir le profil')} onClick={() => openModal('profile')}><UserRound size={18} /></button>
         </nav>
       </header>
 
       <main>
-        {route === 'room' && !roomSnapshot && <p className="room-message" role="status">Retour dans ta salle…</p>}
+        {route === 'room' && !roomSnapshot && <p className="room-message" role="status">{t('Retour dans ta salle…')}</p>}
 
         {route === 'room' && roomSnapshot?.room.status === 'waiting' && (
           <Lobby
@@ -480,13 +491,13 @@ function App() {
             joinCode={joinCode}
             roundCount={roundCount}
             isStarting={isStartingRoom}
-            error={roomError}
+            error={translate(roomError)}
             onRoundCountChange={setRoundCount}
             onStart={() => void handleStartRoom()}
             onLeave={() => void handleLeaveRoom()}
             onShowRules={openRules}
-            onCopyCode={() => joinCode && void copyToClipboard(joinCode, 'Code copié dans le presse-papiers.')}
-            onCopyLink={() => joinCode && void copyToClipboard(getInviteLink(joinCode), 'Lien d’invitation copié dans le presse-papiers.')}
+            onCopyCode={() => joinCode && void copyToClipboard(joinCode, t('Code copié dans le presse-papiers.'))}
+            onCopyLink={() => joinCode && void copyToClipboard(getInviteLink(joinCode), t('Lien d’invitation copié dans le presse-papiers.'))}
           />
         )}
 
@@ -494,7 +505,7 @@ function App() {
           <GameRoom
             room={roomSnapshot}
             snapshot={gameSnapshot}
-            error={roomError}
+            error={translate(roomError)}
             isAction={isGameAction}
             onAction={(action) => void runGameAction(action)}
             onRefresh={refreshCurrentGame}
@@ -504,15 +515,15 @@ function App() {
         )}
 
         {route === 'room' && roomSnapshot && roomSnapshot.room.status !== 'waiting' && !gameSnapshot && (
-          <section className="lobby-panel"><h2>Connexion à la salle de jeu…</h2><p className="room-message" role="status">{roomError || 'Chargement de la session active.'}</p><button className="leave-button" type="button" onClick={() => void handleLeaveRoom()}>Quitter</button></section>
+          <section className="lobby-panel"><h2>{t('Connexion à la salle de jeu…')}</h2><p className="room-message" role="status">{translate(roomError) || t('Chargement de la session active.')}</p><button className="leave-button" type="button" onClick={() => void handleLeaveRoom()}>{t('Quitter')}</button></section>
         )}
 
         {route === 'home' && (
           <HomePage
             activeRoomName={roomSnapshot?.room.name ?? null}
-            error={homeError}
+            error={translate(homeError)}
             publicRooms={publicRooms}
-            publicRoomsError={publicRoomsError}
+            publicRoomsError={translate(publicRoomsError)}
             onCreate={(mode) => {
               if (mode) setPlayMode(mode)
               openModal('create')
@@ -533,56 +544,62 @@ function App() {
 
       <footer className="footer"><Brand /><p>Play together. Laugh together.</p></footer>
 
-      <nav className="mobile-nav" aria-label="Navigation mobile">
-        <button className={route === 'home' ? 'active' : undefined} type="button" onClick={showHome}><House size={20} /><span>Accueil</span></button>
+      <nav className="mobile-nav" aria-label={t('Navigation mobile')}>
+        <button className={route === 'home' ? 'active' : undefined} type="button" onClick={showHome}><House size={20} /><span>{t('Accueil')}</span></button>
         {roomSnapshot
-          ? <button className={route === 'room' ? 'active' : undefined} type="button" onClick={() => goTo('room')}><Gamepad2 size={20} /><span>Salle</span></button>
-          : <button type="button" onClick={() => openModal('create')}><Plus size={20} /><span>Créer</span></button>}
-        <button type="button" onClick={() => openModal('profile')}><UserRound size={20} /><span>Profil</span></button>
+          ? <button className={route === 'room' ? 'active' : undefined} type="button" onClick={() => goTo('room')}><span className={gameGuide?.isMyTurn && route !== 'room' ? 'nav-icon has-dot' : 'nav-icon'}><Gamepad2 size={20} /></span><span>{t('Salle')}</span></button>
+          : <button type="button" onClick={() => openModal('create')}><Plus size={20} /><span>{t('Créer')}</span></button>}
+        <button type="button" onClick={() => openModal('profile')}><UserRound size={20} /><span>{t('Profil')}</span></button>
       </nav>
 
       {modal && (
         <div className="modal-backdrop" role="presentation" onMouseDown={() => !isSubmitting && setModal(null)}>
           <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onMouseDown={(event) => event.stopPropagation()}>
-            <button className="modal-close" type="button" aria-label="Fermer" disabled={isSubmitting} onClick={() => setModal(null)}><X size={18} /></button>
+            <button className="modal-close" type="button" aria-label={t('Fermer')} disabled={isSubmitting} onClick={() => setModal(null)}><X size={18} /></button>
             {modal === 'create' ? (
               <form onSubmit={(event) => void handleCreateRoom(event)}>
                 <span className="modal-icon"><Sparkles size={22} /></span>
-                <h2 id="modal-title">Créer une partie</h2>
-                <p>Configure ta salle et invite tes amis avec un code sécurisé.</p>
-                <label>Nom de la salle<input value={roomName} onChange={(event) => setRoomName(event.target.value)} minLength={2} maxLength={48} required placeholder="Ex. Soirée des champions" /></label>
-                <label>Ton pseudo<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder="Comment t’appelles-tu ?" /></label>
+                <h2 id="modal-title">{t('Créer une partie')}</h2>
+                <p>{t('Configure ta salle et invite tes amis avec un code sécurisé.')}</p>
+                <label>{t('Nom de la salle')}<input value={roomName} onChange={(event) => setRoomName(event.target.value)} minLength={2} maxLength={48} required placeholder={t('Ex. Soirée des champions')} /></label>
+                <label>{t('Ton pseudo')}<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder={t('Comment t’appelles-tu ?')} /></label>
                 <fieldset className="choice-fieldset">
-                  <legend>Accès à la salle</legend>
-                  <label className="choice-card"><input type="radio" name="visibility" value="private" checked={visibility === 'private'} onChange={() => setVisibility('private')} /><span>Privée<small>Sur invitation ou avec le code</small></span></label>
-                  <label className="choice-card"><input type="radio" name="visibility" value="public" checked={visibility === 'public'} onChange={() => setVisibility('public')} /><span>Publique<small>Visible dans la liste des parties</small></span></label>
+                  <legend>{t('Accès à la salle')}</legend>
+                  <label className="choice-card"><input type="radio" name="visibility" value="private" checked={visibility === 'private'} onChange={() => setVisibility('private')} /><span>{t('Privée')}<small>{t('Sur invitation ou avec le code')}</small></span></label>
+                  <label className="choice-card"><input type="radio" name="visibility" value="public" checked={visibility === 'public'} onChange={() => setVisibility('public')} /><span>{t('Publique')}<small>{t('Visible dans la liste des parties')}</small></span></label>
                 </fieldset>
                 <fieldset className="choice-fieldset">
-                  <legend>Comment jouez-vous ?</legend>
+                  <legend>{t('Comment jouez-vous ?')}</legend>
                   {playModes.map((mode) => (
-                    <label className="choice-card" key={mode.id}><input type="radio" name="play-mode" value={mode.id} checked={playMode === mode.id} onChange={() => setPlayMode(mode.id as RoomRow['play_mode'])} /><span>{mode.label}<small>{playModeHints[mode.id]}</small></span></label>
+                    <label className="choice-card" key={mode.id}><input type="radio" name="play-mode" value={mode.id} checked={playMode === mode.id} onChange={() => setPlayMode(mode.id as RoomRow['play_mode'])} /><span>{t(mode.label)}<small>{t(playModeHints[mode.id])}</small></span></label>
                   ))}
                 </fieldset>
-                <label className="choice-card adult-choice"><input type="checkbox" checked={isAdult} onChange={(event) => setIsAdult(event.target.checked)} /><span>Version adulte (18+)<small>Séduction, fantasmes et sexualité, sans tabou. L’hôte règle le niveau à chaque jeu. Je confirme que tous les joueurs ont 18 ans ou plus.</small></span></label>
-                <label>Nombre maximum de joueurs
+                <fieldset className="choice-fieldset language-fieldset">
+                  <legend>{t('Langue des questions')}</legend>
+                  {roomLanguages.map((item) => (
+                    <label className="choice-card" key={item.id}><input type="radio" name="room-language" value={item.id} checked={roomLanguage === item.id} onChange={() => setChosenRoomLanguage(item.id)} /><span lang={item.id}>{item.label}</span></label>
+                  ))}
+                </fieldset>
+                <label className="choice-card adult-choice"><input type="checkbox" checked={isAdult} onChange={(event) => setIsAdult(event.target.checked)} /><span>{t('Version adulte (18+)')}<small>{t('Séduction, fantasmes et sexualité, sans tabou. L’hôte règle le niveau à chaque jeu. Je confirme que tous les joueurs ont 18 ans ou plus.')}</small></span></label>
+                <label>{t('Nombre maximum de joueurs')}
                   <select value={maxPlayers} onChange={(event) => setMaxPlayers(Number(event.target.value))}>
-                    {roomCapacities.map((count) => <option key={count} value={count}>{count} joueurs</option>)}
+                    {roomCapacities.map((count) => <option key={count} value={count}>{t('{count} joueurs', { count })}</option>)}
                   </select>
                 </label>
                 <fieldset className="games-fieldset">
-                  <legend>Mini-jeux ({selectedGameIds.length} sélectionnés)</legend>
+                  <legend>{t('Mini-jeux ({count} sélectionnés)', { count: selectedGameIds.length })}</legend>
                   <div className="game-options">
                     {gameCatalog.map((game) => (
                       <label className="game-option" key={game.id}>
                         <input type="checkbox" checked={selectedGameIds.includes(game.id)} onChange={() => toggleGame(game.id)} />
-                        <span>{game.title}</span>
+                        <span>{t(game.title)}</span>
                       </label>
                     ))}
                   </div>
                 </fieldset>
-                {formError && <p className="form-error" role="alert">{formError}</p>}
+                {formError && <p className="form-error" role="alert">{translate(formError)}</p>}
                 <button className="primary-button modal-submit" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Création…' : 'Créer la salle'} <ArrowRight size={18} />
+                  {isSubmitting ? t('Création…') : t('Créer la salle')} <ArrowRight size={18} />
                 </button>
               </form>
             ) : modal === 'game' && selectedGame ? (
@@ -590,50 +607,50 @@ function App() {
                 <div className="game-detail-hero">
                   <img src={selectedGame.image} alt="" width="768" height="768" />
                   <div className="game-detail-heading">
-                    <span className="section-kicker">{selectedGame.category}</span>
-                    <h2 id="modal-title">{selectedGame.title}</h2>
-                    <p>{selectedGame.players}</p>
+                    <span className="section-kicker">{t(selectedGame.category)}</span>
+                    <h2 id="modal-title">{t(selectedGame.title)}</h2>
+                    <p>{t(selectedGame.players)}</p>
                   </div>
                 </div>
-                <p className="game-detail-description">{selectedGame.description}</p>
+                <p className="game-detail-description">{t(selectedGame.description)}</p>
                 <section>
-                  <h3>Objectif</h3>
-                  <p>{selectedGame.objective}</p>
+                  <h3>{t('Objectif')}</h3>
+                  <p>{t(selectedGame.objective)}</p>
                 </section>
                 <section>
-                  <h3>Règles</h3>
-                  <ul>{selectedGame.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+                  <h3>{t('Règles')}</h3>
+                  <ul>{selectedGame.rules.map((rule) => <li key={rule}>{t(rule)}</li>)}</ul>
                 </section>
                 <section>
-                  <h3>Comment jouer</h3>
-                  <ol>{selectedGame.howToPlay.map((step) => <li key={step}>{step}</li>)}</ol>
+                  <h3>{t('Comment jouer')}</h3>
+                  <ol>{selectedGame.howToPlay.map((step) => <li key={step}>{t(step)}</li>)}</ol>
                 </section>
               </article>
             ) : modal === 'join' ? (
               <form onSubmit={(event) => void handleJoinRoom(event)}>
                 <span className="modal-icon"><UsersRound size={22} /></span>
-                <h2 id="modal-title">{selectedPublicRoom ? `Rejoindre ${selectedPublicRoom.name}` : 'Rejoindre une partie'}</h2>
-                <p>{selectedPublicRoom ? 'Choisis ton pseudo pour entrer dans la salle.' : 'Saisis le code partagé par l’organisateur.'}</p>
+                <h2 id="modal-title">{selectedPublicRoom ? t('Rejoindre {name}', { name: selectedPublicRoom.name }) : t('Rejoindre une partie')}</h2>
+                <p>{selectedPublicRoom ? t('Choisis ton pseudo pour entrer dans la salle.') : t('Saisis le code partagé par l’organisateur.')}</p>
                 {!selectedPublicRoom && (
-                  <label>Code de salle<input className="code-input" value={joinCodeInput} onChange={(event) => setJoinCodeInput(normalizeJoinCode(event.target.value))} required placeholder="AB2C3D" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} /></label>
+                  <label>{t('Code de salle')}<input className="code-input" value={joinCodeInput} onChange={(event) => setJoinCodeInput(normalizeJoinCode(event.target.value))} required placeholder="AB2C3D" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} /></label>
                 )}
-                <label>Ton pseudo<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder="Comment t’appelles-tu ?" /></label>
+                <label>{t('Ton pseudo')}<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder={t('Comment t’appelles-tu ?')} /></label>
                 {(needsAdultConfirmation || selectedPublicRoom?.is_adult) && (
-                  <label className="choice-card adult-choice"><input type="checkbox" checked={isAdultConfirmed} onChange={(event) => setIsAdultConfirmed(event.target.checked)} required /><span>J’ai 18 ans ou plus<small>Les questions peuvent être crues et parler de sexualité. Tu peux toujours passer.</small></span></label>
+                  <label className="choice-card adult-choice"><input type="checkbox" checked={isAdultConfirmed} onChange={(event) => setIsAdultConfirmed(event.target.checked)} required /><span>{t('J’ai 18 ans ou plus')}<small>{t('Les questions peuvent être crues et parler de sexualité. Tu peux toujours passer.')}</small></span></label>
                 )}
-                {formError && <p className="form-error" role="alert">{formError}</p>}
+                {formError && <p className="form-error" role="alert">{translate(formError)}</p>}
                 <button className="primary-button modal-submit" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Connexion…' : 'Rejoindre la salle'} <ArrowRight size={18} />
+                  {isSubmitting ? t('Connexion…') : t('Rejoindre la salle')} <ArrowRight size={18} />
                 </button>
               </form>
             ) : (
               <form onSubmit={handleSaveProfile}>
                 <span className="modal-icon"><UserRound size={22} /></span>
-                <h2 id="modal-title">Ton profil</h2>
-                <p>Choisis le pseudo affiché quand tu rejoins une partie. Il est enregistré sur cet appareil.</p>
-                <label>Ton pseudo<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder="Comment t’appelles-tu ?" /></label>
-                {formError && <p className="form-error" role="alert">{formError}</p>}
-                <button className="primary-button modal-submit" type="submit">Enregistrer <Check size={18} /></button>
+                <h2 id="modal-title">{t('Ton profil')}</h2>
+                <p>{t('Choisis le pseudo affiché quand tu rejoins une partie. Il est enregistré sur cet appareil.')}</p>
+                <label>{t('Ton pseudo')}<input value={nickname} onChange={(event) => setNickname(event.target.value)} minLength={2} maxLength={24} required placeholder={t('Comment t’appelles-tu ?')} /></label>
+                {formError && <p className="form-error" role="alert">{translate(formError)}</p>}
+                <button className="primary-button modal-submit" type="submit">{t('Enregistrer')} <Check size={18} /></button>
               </form>
             )}
           </section>

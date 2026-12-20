@@ -1,4 +1,6 @@
-export type Option = { id: string, label: string }
+import { t, type Language, type Message } from '../i18n'
+
+export type Option = { id: string, label: Message }
 
 export const playModes: Option[] = [
   { id: 'in_person', label: 'Physique et en ligne' },
@@ -27,6 +29,11 @@ export const adultLevels: Option[] = [
   { id: 'hard', label: 'Sans filtre' },
 ]
 
+export const roomLanguages: { id: Language, label: string }[] = [
+  { id: 'fr', label: 'Français' },
+  { id: 'en', label: 'English' },
+]
+
 export const musicSources: Option[] = [
   { id: 'cameroon', label: 'Cameroun' },
   { id: 'africa', label: 'Afrique' },
@@ -48,7 +55,9 @@ export const customContentTypes: Record<string, Option[]> = {
   'lucky-wheel': wheelCategories,
 }
 
-export const photoLibrary = [
+export type PhotoIdea = { emoji: string, answer: Message }
+
+export const photoLibrary: PhotoIdea[] = [
   { emoji: '🦒', answer: 'Une girafe' },
   { emoji: '🍕', answer: 'Une pizza' },
   { emoji: '🚲', answer: 'Un vélo' },
@@ -64,7 +73,7 @@ export const photoLibrary = [
 ]
 
 /** Rébus non explicites de la version adulte, avec leur niveau. */
-export const adultPhotoLibrary = [
+export const adultPhotoLibrary: (PhotoIdea & { level: string })[] = [
   { emoji: '📱🌙💔', answer: 'Le texto à l’ex', level: 'easy' },
   { emoji: '👀🔑📱', answer: 'La fouille du téléphone', level: 'easy' },
   { emoji: '🧊🚿', answer: 'La douche froide', level: 'easy' },
@@ -118,5 +127,6 @@ export const adultPhotoLibrary = [
 ]
 
 export function getLabel(options: Option[], id: string | null): string | null {
-  return options.find((option) => option.id === id)?.label ?? null
+  const option = options.find((item) => item.id === id)
+  return option ? t(option.label) : null
 }
