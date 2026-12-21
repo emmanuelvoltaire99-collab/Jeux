@@ -482,6 +482,28 @@ button.program-pick { min-height:50px; cursor:pointer; }
 .setting-check input { width:18px; height:18px; accent-color:var(--accent); }
 @media (prefers-reduced-motion:reduce) { .impostor-clues li { animation:none; } }
 
+/* Deux vérités et un mensonge */
+.two-truths, .two-truths-form { display:grid; gap:12px; }
+.two-truths > .leave-button { justify-self:start; }
+.two-truths-theme { display:flex; align-items:center; gap:8px; margin:0; padding:10px 14px; border-radius:14px; color:var(--ink); background:var(--tint); font-size:14px; font-weight:600; }
+.two-truths-theme svg { flex:0 0 auto; color:var(--accent); }
+.two-truths-field { display:grid; gap:6px; padding:12px 14px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.two-truths-field.is-lie { border-color:var(--rose); background:var(--tint); }
+.two-truths-field > label:first-child { color:var(--secondary); font-size:13px; font-weight:700; }
+.two-truths-field input:not([type]) { width:100%; min-height:44px; padding:0 12px; border:1px solid var(--border); border-radius:12px; color:var(--ink); background:var(--cream); font:inherit; }
+.two-truths-form > .start-button { justify-self:start; }
+.two-truths-list { display:grid; gap:8px; margin:0; padding:0; list-style:none; counter-reset:statement; }
+.two-truths-statement { display:block; width:100%; padding:14px 16px; border:1px solid var(--border); border-radius:14px; color:var(--ink); background:var(--surface); font:inherit; font-size:16px; line-height:1.4; text-align:left; overflow-wrap:anywhere; }
+button.two-truths-statement { cursor:pointer; }
+button.two-truths-statement:hover:not(:disabled) { border-color:var(--accent); }
+.two-truths-statement.is-selected { border-color:var(--accent); color:var(--surface); background:var(--accent); }
+.two-truths-list.is-revealed li { display:grid; gap:4px; padding:12px 14px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.two-truths-list.is-revealed li.is-lie { border-color:var(--rose); background:var(--tint); }
+.two-truths-list.is-revealed strong { color:var(--ink); font-size:16px; overflow-wrap:anywhere; }
+.two-truths-list.is-revealed small { color:var(--secondary); font-size:13px; }
+.two-truths-verdict { color:var(--secondary); font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+.is-lie .two-truths-verdict { color:#b4586f; }
+
 /* Le Killer */
 .killer { display:grid; gap:14px; }
 .killer-count { display:flex; align-items:center; gap:8px; margin:0; color:var(--ink); font-size:16px; font-weight:700; }

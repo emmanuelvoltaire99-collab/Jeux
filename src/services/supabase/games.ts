@@ -360,3 +360,26 @@ export async function advanceImpostor(roundId: string): Promise<void> {
   const { error } = await getSupabaseClient().rpc('advance_impostor', { p_round_id: roundId })
   if (error) throw error
 }
+
+/** Le joueur désigné envoie ses trois affirmations et l'indice (0 à 2) du mensonge. */
+export async function submitTwoTruths(roundId: string, statements: string[], lie: number): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('submit_two_truths', { p_round_id: roundId, p_statements: statements, p_lie: lie })
+  if (error) throw error
+}
+
+/** Vote secret pour l'affirmation qu'on croit fausse, modifiable jusqu'à la révélation. */
+export async function voteTwoTruths(roundId: string, choice: number): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('vote_two_truths', { p_round_id: roundId, p_choice: choice })
+  if (error) throw error
+}
+
+export async function passTwoTruths(roundId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('pass_two_truths', { p_round_id: roundId })
+  if (error) throw error
+}
+
+/** Hôte : révèle sans attendre les derniers votes. */
+export async function revealTwoTruths(roundId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('reveal_two_truths', { p_round_id: roundId })
+  if (error) throw error
+}

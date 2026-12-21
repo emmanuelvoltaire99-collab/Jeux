@@ -259,6 +259,22 @@ export interface Database {
         Args: { p_claim_id: string, p_accept: boolean }
         Returns: undefined
       }
+      submit_two_truths: {
+        Args: { p_round_id: string, p_statements: string[], p_lie: number }
+        Returns: undefined
+      }
+      vote_two_truths: {
+        Args: { p_round_id: string, p_choice: number }
+        Returns: undefined
+      }
+      pass_two_truths: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
+      reveal_two_truths: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
       get_impostor_card: {
         Args: { p_round_id: string }
         Returns: { role: 'player' | 'impostor' | 'spectator', word?: string }

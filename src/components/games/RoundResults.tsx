@@ -76,7 +76,34 @@ function ImpostorOutcome({ round, secret, members }: { round: PublicGameRoundRow
   )
 }
 
-function SecretResults({ roomId, round, gameId, members }: RoundResultsProps) {
+/** Deux vérités et un mensonge : chaque affirmation, vraie ou fausse, et qui l'a choisie. */
+function TwoTruthsOutcome({ round, answers, presenter }: { round: PublicGameRoundRow, answers: RoundResultsData['answers'], presenter: string }) {
+  const statementsField = readField(round.round_data, 'statements')
+  const statements = Array.isArray(statementsField) ? statementsField.filter((item) => typeof item === 'string') : []
+  const lie = readField(round.round_data, 'lie')
+  const pickers = (index: number) => answers.filter((answer) => readField(answer.answer_data, 'choice') === index).map((answer) => answer.nickname)
+  const found = pickers(typeof lie === 'number' ? lie : -1).length
+  return (
+    <>
+      <p className="impostor-outcome"><strong>{answers.length === 0
+        ? t('Personne n’a voté.')
+        : found === 0
+          ? t('{name} a trompé tout le monde !', { name: presenter })
+          : t('{count} / {total} ont trouvé le mensonge.', { count: found, total: answers.length })}</strong></p>
+      <ol className="two-truths-list is-revealed">
+        {statements.map((text, index) => (
+          <li key={index} className={index === lie ? 'is-lie' : undefined}>
+            <span className="two-truths-verdict">{index === lie ? t('Mensonge') : t('Vrai')}</span>
+            <strong>{text}</strong>
+            {pickers(index).length > 0 && <small>{t('Choisi par : {names}', { names: pickers(index).join(', ') })}</small>}
+          </li>
+        ))}
+      </ol>
+    </>
+  )
+}
+
+function SecretResults({ roomId, round, gameId, currentPlayer, members }: RoundResultsProps) {
   const [results, setResults] = useState<RoundResultsData | null>(null)
   const [hasError, setHasError] = useState(false)
 
@@ -118,10 +145,11 @@ function SecretResults({ roomId, round, gameId, members }: RoundResultsProps) {
         <span className="section-kicker">{t('Résultats')}</span>
         <Solution gameId={gameId} secret={results.round.secret_data} />
         {gameId === 'impostor' && <ImpostorOutcome round={round} secret={results.round.secret_data} members={members} />}
+        {gameId === 'two-truths-one-lie' && <TwoTruthsOutcome round={round} answers={results.answers} presenter={currentPlayer?.nickname ?? t('Le joueur désigné')} />}
         {gameId !== 'impostor' && designated.length > 0 && <p>{designated.length > 1 ? t('Égalité entre :') : t('Le groupe a désigné :')} <strong>{designated.join(', ')}</strong></p>}
         {passed.length > 0 && <p>{passed.length > 1 ? t('{names} ont passé.', { names: passed.join(', ') }) : t('{names} a passé.', { names: passed.join(', ') })}</p>}
-        {answers.length === 0 && results.votes.length === 0 && <p>{t('Aucune réponse pour cette manche.')}</p>}
-        <ul>
+        {gameId !== 'two-truths-one-lie' && answers.length === 0 && results.votes.length === 0 && <p>{t('Aucune réponse pour cette manche.')}</p>}
+        {gameId !== 'two-truths-one-lie' && <ul>
           {answers.map((answer) => {
             const choice = readText(answer.answer_data, 'choice')
             return (
@@ -134,7 +162,7 @@ function SecretResults({ roomId, round, gameId, members }: RoundResultsProps) {
           {results.votes.map((vote) => (
             <li key={vote.voter_member_id}><span>{t('{name} a voté pour', { name: vote.voter_nickname })}</span><strong>{vote.target_nickname}</strong></li>
           ))}
-        </ul>
+        </ul>}
       </div>
     </>
   )

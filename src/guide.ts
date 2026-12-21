@@ -94,6 +94,22 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
 
   if (game.game_id === 'impostor') return getImpostorGuide(room, round.round_data, isHost, me?.id, mine, waiting)
 
+  if (game.game_id === 'two-truths-one-lie') {
+    const presenter = room.members.find((member) => member.id === round.current_player_id)
+    const name = presenter?.nickname ?? t('Le joueur désigné')
+    const isPresenter = presenter !== undefined && presenter.id === me?.id
+    if (readText(round.round_data, 'phase') !== 'vote') {
+      return isPresenter
+        ? mine(2, t('Écris deux vérités et un mensonge, ou passe ton tour.'))
+        : waiting(2, t('{name} écrit ses affirmations.', { name }))
+    }
+    if (isPresenter) return waiting(2, t('Les autres cherchent ton mensonge.'))
+    const voted = readList(round.round_data, 'voted')
+    if (me && !voted.includes(me.id)) return mine(2, t('Trouve le mensonge de {name}.', { name }))
+    const missing = room.members.filter((member) => member.id !== presenter?.id && !voted.includes(member.id))
+    return waiting(2, t('C’est noté ! On attend encore {names}.', { names: waitingFor(missing.map((member) => member.nickname)) }))
+  }
+
   const player = room.members.find((member) => member.id === round.current_player_id)
   const name = player?.nickname ?? t('Le joueur désigné')
   const isPlayer = player !== undefined && player.id === me?.id

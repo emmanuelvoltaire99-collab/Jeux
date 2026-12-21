@@ -139,6 +139,22 @@ salle). Deux durées, dans `settings.mode` : `game` (le jeu en cours) ou
 - Missions sans contact physique ni information intime ; en salle « uniquement
   en ligne », elles se jouent dans la discussion.
 
+## Deux vérités et un mensonge
+
+Jeu à tour de rôle, de 2 à 30 joueurs, jusqu’à 60 manches. Le joueur désigné
+écrit trois affirmations, dont une fausse (`submit_two_truths`) ; un thème lui
+est proposé (`game_content`, type `theme`), sans obligation. Déroulé dans
+`round_data.phase` : `writing` → `vote` → `revealed`.
+
+- Le serveur mélange les affirmations ; l’indice du mensonge reste dans
+  `secret_data` jusqu’à la révélation.
+- Vote secret, modifiable (`vote_two_truths`), enregistré comme réponse
+  (`game_answers.answer_data.choice`) : invisible des autres avant la révélation,
+  automatique quand tous les présents ont voté. L’hôte peut révéler plus tôt
+  (`reveal_two_truths`).
+- Le joueur désigné peut passer son tour sans pénalité (`pass_two_truths`).
+- Pas de verrouillage générique (`lock_round`) pour les jeux à phases.
+
 ## Discussion et reprise de l’animation
 
 - `room_messages` : discussion de la salle, en temps réel, lisible par les seuls
@@ -166,7 +182,7 @@ Le site existe en français et en anglais (`src/i18n`) :
 
 ## Jeux
 
-Les dix jeux sont jouables, sans score ni classement ; chaque jeu a son nombre
+Les onze jeux sont jouables, sans score ni classement ; chaque jeu a son nombre
 maximal de manches (`game_catalog.max_rounds`), le Killer n’en a pas. L’hôte
 choisit chaque jeu et ses réglages. Les joueurs peuvent ajouter leurs propres
 questions et défis, sauf pour les jeux à secret. « Devine la chanson » fait

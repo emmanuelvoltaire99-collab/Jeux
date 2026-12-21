@@ -9,6 +9,7 @@ import mostLikelyImage from '../assets/games/plus-susceptible.webp'
 import truthOrDareImage from '../assets/games/action-verite.webp'
 import impostorImage from '../assets/games/imposteur.webp'
 import killerImage from '../assets/games/killer.webp'
+import twoTruthsImage from '../assets/games/deux-verites.webp'
 import type { Message } from '../i18n'
 
 export type GameDefinition = {
@@ -278,5 +279,30 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['secret-roles', 'missions', 'confirmation', 'continuous'],
     players: '3 à 30 joueurs',
+  },
+  {
+    id: 'two-truths-one-lie',
+    title: 'Deux vérités et un mensonge',
+    category: 'Bluff',
+    image: twoTruthsImage,
+    tagline: 'Deux affirmations vraies, une fausse : saurez-vous laquelle ?',
+    description: 'À tour de rôle, chacun raconte trois choses sur lui, dont une inventée. Les autres doivent débusquer le mensonge.',
+    objective: 'Trouver le mensonge, ou bluffer assez bien pour tromper tout le monde.',
+    rules: [
+      'Un joueur est désigné à chaque manche.',
+      'Il écrit deux vérités et un mensonge sur lui, puis indique le mensonge.',
+      'Le serveur mélange les trois affirmations.',
+      'Les autres votent en secret pour celle qu’ils croient fausse.',
+      'Personne n’est obligé de dévoiler quelque chose d’intime : on peut passer son tour.',
+    ],
+    howToPlay: [
+      'Le joueur désigné écrit ses trois affirmations (un thème est proposé).',
+      'Il les lit à voix haute, sans se trahir.',
+      'Chacun vote en secret pour le mensonge.',
+      'La révélation montre le mensonge et les choix de chacun.',
+      'Le tour passe au joueur suivant.',
+    ],
+    mechanics: ['player-selection', 'writing', 'secret-vote', 'pass-option'],
+    players: '2 à 30 joueurs',
   },
 ]
