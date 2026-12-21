@@ -7,6 +7,7 @@ import { ResponseList } from './ChallengeResponses'
 import { RoundPhoto } from './RoundPhoto'
 import { readField, readList, readText } from './gameProps'
 import { t, type Message } from '../../i18n'
+import { deathText, readDeaths, useMemberNames, werewolfRoles } from './werewolf'
 
 const choiceLabels: Record<string, Message> = { done: 'L’a déjà fait', never: 'Ne l’a jamais fait' }
 
@@ -103,6 +104,27 @@ function TwoTruthsOutcome({ round, answers, presenter }: { round: PublicGameRoun
   )
 }
 
+/** Le Loup : le camp gagnant, les rôles de chacun et la chronologie des morts. */
+function WerewolfOutcome({ round, members }: { round: PublicGameRoundRow, members: RoomMemberRow[] }) {
+  const nameOf = useMemberNames(members)
+  const roles = readField(round.round_data, 'roles')
+  const entries = roles !== null && typeof roles === 'object' && !Array.isArray(roles) ? Object.entries(roles) : []
+  const deaths = readDeaths(round.round_data)
+  return (
+    <>
+      <p className="impostor-outcome"><strong>{readText(round.round_data, 'outcome') === 'village'
+        ? t('Tous les loups sont éliminés : le village gagne !')
+        : t('Les loups sont aussi nombreux que les villageois : les loups gagnent !')}</strong></p>
+      <ul>
+        {entries.map(([id, role]) => (
+          <li key={id}><span>{nameOf(id)}</span><strong>{t(werewolfRoles[String(role)] ?? 'Villageois')}</strong></li>
+        ))}
+      </ul>
+      {deaths.length > 0 && <ol className="werewolf-log">{deaths.map((death) => <li key={death.memberId}>{deathText(death, nameOf)}</li>)}</ol>}
+    </>
+  )
+}
+
 function SecretResults({ roomId, round, gameId, currentPlayer, members }: RoundResultsProps) {
   const [results, setResults] = useState<RoundResultsData | null>(null)
   const [hasError, setHasError] = useState(false)
@@ -145,11 +167,12 @@ function SecretResults({ roomId, round, gameId, currentPlayer, members }: RoundR
         <span className="section-kicker">{t('Résultats')}</span>
         <Solution gameId={gameId} secret={results.round.secret_data} />
         {gameId === 'impostor' && <ImpostorOutcome round={round} secret={results.round.secret_data} members={members} />}
+        {gameId === 'werewolf' && <WerewolfOutcome round={round} members={members} />}
         {gameId === 'two-truths-one-lie' && <TwoTruthsOutcome round={round} answers={results.answers} presenter={currentPlayer?.nickname ?? t('Le joueur désigné')} />}
         {gameId !== 'impostor' && designated.length > 0 && <p>{designated.length > 1 ? t('Égalité entre :') : t('Le groupe a désigné :')} <strong>{designated.join(', ')}</strong></p>}
         {passed.length > 0 && <p>{passed.length > 1 ? t('{names} ont passé.', { names: passed.join(', ') }) : t('{names} a passé.', { names: passed.join(', ') })}</p>}
-        {gameId !== 'two-truths-one-lie' && answers.length === 0 && results.votes.length === 0 && <p>{t('Aucune réponse pour cette manche.')}</p>}
-        {gameId !== 'two-truths-one-lie' && <ul>
+        {!['two-truths-one-lie', 'werewolf'].includes(gameId) && answers.length === 0 && results.votes.length === 0 && <p>{t('Aucune réponse pour cette manche.')}</p>}
+        {!['two-truths-one-lie', 'werewolf'].includes(gameId) && <ul>
           {answers.map((answer) => {
             const choice = readText(answer.answer_data, 'choice')
             return (

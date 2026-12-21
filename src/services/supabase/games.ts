@@ -383,3 +383,54 @@ export async function revealTwoTruths(roundId: string): Promise<void> {
   const { error } = await getSupabaseClient().rpc('reveal_two_truths', { p_round_id: roundId })
   if (error) throw error
 }
+
+export type WerewolfRole = 'werewolf' | 'seer' | 'witch' | 'villager'
+
+/** Carte de ce joueur au Loup : son rôle et ce que son rôle lui apprend. */
+export type WerewolfCard =
+  | { role: 'spectator' }
+  | {
+    role: WerewolfRole
+    alive: boolean
+    my_vote?: string | null
+    wolves?: string[]
+    wolf_votes?: Record<string, string> | null
+    victim?: string | null
+    seer_log?: { target: string, role: WerewolfRole, day: number }[]
+    done?: boolean
+    potions?: { heal: boolean, poison: boolean }
+    victim_locked?: boolean
+  }
+
+export async function getWerewolfCard(roundId: string): Promise<WerewolfCard> {
+  const { data, error } = await getSupabaseClient().rpc('get_werewolf_card', { p_round_id: roundId })
+  if (error) throw error
+  return data as WerewolfCard
+}
+
+export async function werewolfWolfVote(roundId: string, targetId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('werewolf_wolf_vote', { p_round_id: roundId, p_target_member_id: targetId })
+  if (error) throw error
+}
+
+export async function werewolfSeerLook(roundId: string, targetId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('werewolf_seer_look', { p_round_id: roundId, p_target_member_id: targetId })
+  if (error) throw error
+}
+
+/** Sorcière : sauver la victime, empoisonner un joueur (ou `null`), ou ne rien faire. */
+export async function werewolfWitchAct(roundId: string, heal: boolean, poisonId: string | null): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('werewolf_witch_act', { p_round_id: roundId, p_heal: heal, p_poison_member_id: poisonId })
+  if (error) throw error
+}
+
+export async function werewolfDayVote(roundId: string, targetId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('werewolf_day_vote', { p_round_id: roundId, p_target_member_id: targetId })
+  if (error) throw error
+}
+
+/** Hôte : lever le jour, ouvrir ou clore le vote. */
+export async function advanceWerewolf(roundId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('advance_werewolf', { p_round_id: roundId })
+  if (error) throw error
+}

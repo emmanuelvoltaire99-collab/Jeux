@@ -155,6 +155,27 @@ est proposé (`game_content`, type `theme`), sans obligation. Déroulé dans
 - Le joueur désigné peut passer son tour sans pénalité (`pass_two_truths`).
 - Pas de verrouillage générique (`lock_round`) pour les jeux à phases.
 
+## Le Loup
+
+Jeu à phases, de 6 à 30 joueurs. Une manche est une partie complète (1 à 10 par
+jeu) : des nuits et des jours jusqu’à la victoire d’un camp. Le serveur
+distribue les rôles et sert de modérateur : aucun joueur, l’hôte compris, ne les
+connaît tous. Loups-garous : automatique (1 jusqu’à 7 joueurs, puis 2, 3, 4, 5)
+ou fixé par l’hôte, au plus un pour trois joueurs. Voyante et sorcière en option.
+Déroulé dans `round_data.phase` : `night` → `day` → `vote` → `night` … → `revealed`.
+
+- Rôles, votes et actions de nuit dans `secret_data`. Chacun lit sa carte avec
+  `get_werewolf_card` : les loups voient la meute et ses votes, la voyante ses
+  visions, la sorcière la victime et ses potions.
+- Nuit : `werewolf_wolf_vote` (victime arrêtée quand tous les loups ont voté ;
+  égalité tirée au sort), `werewolf_seer_look`, `werewolf_witch_act` (une potion
+  de vie, une de mort). Le jour se lève quand chacun a agi, ou par l’hôte.
+- Jour : morts annoncés avec leur rôle, débat, vote secret (`werewolf_day_vote`) ;
+  seul le décompte par joueur est publié. Égalité : personne n’est éliminé.
+- Les éliminés regardent sans agir ; un joueur parti de la salle meurt.
+- Le village gagne sans loups vivants ; les loups, dès qu’ils sont au moins aussi
+  nombreux que les autres. Les rôles sont alors publiés.
+
 ## Discussion et reprise de l’animation
 
 - `room_messages` : discussion de la salle, en temps réel, lisible par les seuls
@@ -182,7 +203,7 @@ Le site existe en français et en anglais (`src/i18n`) :
 
 ## Jeux
 
-Les onze jeux sont jouables, sans score ni classement ; chaque jeu a son nombre
+Les douze jeux sont jouables, sans score ni classement ; chaque jeu a son nombre
 maximal de manches (`game_catalog.max_rounds`), le Killer n’en a pas. L’hôte
 choisit chaque jeu et ses réglages. Les joueurs peuvent ajouter leurs propres
 questions et défis, sauf pour les jeux à secret. « Devine la chanson » fait

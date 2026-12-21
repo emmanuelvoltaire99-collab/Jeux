@@ -149,6 +149,7 @@ export const gameLimits: Record<string, { maxRounds: number, rotates: boolean }>
   impostor: { maxRounds: 30, rotates: false },
   killer: { maxRounds: 1, rotates: false },
   'two-truths-one-lie': { maxRounds: 60, rotates: true },
+  werewolf: { maxRounds: 10, rotates: false },
 }
 
 const roundSteps = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30]

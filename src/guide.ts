@@ -94,6 +94,22 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
 
   if (game.game_id === 'impostor') return getImpostorGuide(room, round.round_data, isHost, me?.id, mine, waiting)
 
+  if (game.game_id === 'werewolf') {
+    const phase = readText(round.round_data, 'phase')
+    const isAlive = me !== undefined && readList(round.round_data, 'alive').includes(me.id)
+    if (!isAlive) return waiting(2, t('Tu regardes la partie.'))
+    if (phase === 'night') return mine(2, t('C’est la nuit : regarde ton écran, agis si ton rôle le permet.'))
+    if (phase === 'day') {
+      return isHost
+        ? mine(2, t('Le village débat. Ouvre le vote quand vous êtes prêts.'))
+        : waiting(2, t('Débattez : qui sont les loups ?'))
+    }
+    const voted = readList(round.round_data, 'voted')
+    if (!voted.includes(me.id)) return mine(2, t('Vote en secret pour éliminer un suspect.'))
+    const missing = room.members.filter((member) => readList(round.round_data, 'alive').includes(member.id) && !voted.includes(member.id))
+    return waiting(2, t('C’est noté ! On attend encore {names}.', { names: waitingFor(missing.map((member) => member.nickname)) }))
+  }
+
   if (game.game_id === 'two-truths-one-lie') {
     const presenter = room.members.find((member) => member.id === round.current_player_id)
     const name = presenter?.nickname ?? t('Le joueur désigné')

@@ -482,6 +482,24 @@ button.program-pick { min-height:50px; cursor:pointer; }
 .setting-check input { width:18px; height:18px; accent-color:var(--accent); }
 @media (prefers-reduced-motion:reduce) { .impostor-clues li { animation:none; } }
 
+/* Le Loup */
+.werewolf { display:grid; gap:14px; }
+.werewolf > .leave-button, .werewolf > .start-button { justify-self:start; }
+.werewolf-phase { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0; padding:12px 16px; border-radius:16px; color:var(--ink); background:var(--tint); }
+.werewolf-phase.is-night { color:#f8f6f2; background:linear-gradient(150deg, #292238, #4a3d61); }
+.werewolf-phase span { font-size:13px; opacity:.85; }
+.werewolf-news { display:grid; gap:6px; margin:0; padding:12px 16px; border:1px solid var(--rose); border-radius:16px; color:var(--ink); background:var(--surface); font-weight:600; }
+.werewolf-news p { margin:0; }
+.werewolf-action { display:grid; gap:10px; margin:0; padding:14px 16px; border:1px solid var(--border); border-radius:16px; color:var(--ink); background:var(--surface); }
+.werewolf-action > .start-button { justify-self:start; }
+.werewolf-action small { color:var(--secondary); font-size:13px; }
+.werewolf-targets { display:flex; flex-wrap:wrap; gap:8px; }
+.werewolf-log { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.werewolf-log li { padding:8px 12px; border:1px solid var(--border); border-radius:12px; color:var(--ink); background:var(--surface); font-size:14px; }
+.revealed-results .werewolf-log { margin-top:10px; }
+.werewolf-history summary { color:var(--secondary); font-size:14px; font-weight:700; cursor:pointer; }
+.werewolf-history[open] summary { margin-bottom:8px; }
+
 /* Deux vérités et un mensonge */
 .two-truths, .two-truths-form { display:grid; gap:12px; }
 .two-truths > .leave-button { justify-self:start; }

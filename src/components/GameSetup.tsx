@@ -79,6 +79,11 @@ export function GameSetup({ game: selected, memberCount, isAdult, hasActiveGame 
   const [killerMode, setKillerMode] = useState(() => readField(previous, 'mode') === 'evening' ? 'evening' : 'game')
   const [missionChanges, setMissionChanges] = useState(() => numberOr('mission_changes', 1))
   const isKiller = selected.game_id === 'killer'
+  const [wolves, setWolves] = useState(() => numberOr('wolves', 0))
+  const [hasSeer, setHasSeer] = useState(() => readField(previous, 'seer') !== false)
+  const [hasWitch, setHasWitch] = useState(() => readField(previous, 'witch') !== false)
+  // Même règle que le serveur : au plus un loup pour trois joueurs.
+  const maxWolves = Math.min(5, Math.max(1, Math.floor((memberCount - 1) / 3)))
   const mode = hasActiveGame ? 'evening' : killerMode
   // Même règle que le serveur : 1 imposteur jusqu'à 5 joueurs, 2 jusqu'à 9, puis 3.
   const maxImpostors = memberCount < 6 ? 1 : memberCount < 10 ? 2 : 3
@@ -94,7 +99,7 @@ export function GameSetup({ game: selected, memberCount, isAdult, hasActiveGame 
     || (hasLevels && levels.length === 0)
 
   // Le serveur ne retient que les réglages utiles au jeu choisi.
-  const settings = { categories, levels, sources, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements, impostors: Math.min(impostors, maxImpostors), clue_rounds: clueRounds, show_category: showCategory, mode, mission_changes: missionChanges }
+  const settings = { categories, levels, sources, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements, impostors: Math.min(impostors, maxImpostors), clue_rounds: clueRounds, show_category: showCategory, mode, mission_changes: missionChanges, wolves: Math.min(wolves, maxWolves), seer: hasSeer, witch: hasWitch }
 
   return (
     <>
@@ -139,6 +144,15 @@ export function GameSetup({ game: selected, memberCount, isAdult, hasActiveGame 
               <NumberSelect label={t('Tours d’indices')} value={clueRounds} options={[1, 2, 3]} onChange={setClueRounds} />
               <label className="setting-check"><input type="checkbox" checked={showCategory} onChange={(event) => setShowCategory(event.target.checked)} /> {t('Montrer la catégorie du mot à tous, imposteurs compris')}</label>
               {memberCount < 3 && <p className="role-note">{t('Il faut au moins 3 joueurs pour Imposter.')}</p>}
+            </>
+          )}
+          {selected.game_id === 'werewolf' && (
+            <>
+              <p className="role-note">{t('Une manche est une partie complète, de la première nuit à la victoire d’un camp.')}</p>
+              <NumberSelect label={t('Loups-garous')} value={Math.min(wolves, maxWolves)} options={[{ value: 0, label: t('Automatique') }, ...[1, 2, 3, 4, 5].filter((count) => count <= maxWolves).map((count) => ({ value: count, label: String(count) }))]} onChange={setWolves} />
+              <label className="setting-check"><input type="checkbox" checked={hasSeer} onChange={(event) => setHasSeer(event.target.checked)} /> {t('Voyante')}</label>
+              <label className="setting-check"><input type="checkbox" checked={hasWitch} onChange={(event) => setHasWitch(event.target.checked)} /> {t('Sorcière')}</label>
+              {memberCount < 6 && <p className="role-note">{t('Il faut au moins 6 joueurs pour Le Loup.')}</p>}
             </>
           )}
           {selected.game_id === 'truth-or-dare' && <NumberSelect label={t('Remplacements par tour')} value={maxReplacements} options={[0, 1, 2, 3]} onChange={setMaxReplacements} />}

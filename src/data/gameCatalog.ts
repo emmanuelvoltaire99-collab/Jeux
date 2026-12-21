@@ -10,6 +10,7 @@ import truthOrDareImage from '../assets/games/action-verite.webp'
 import impostorImage from '../assets/games/imposteur.webp'
 import killerImage from '../assets/games/killer.webp'
 import twoTruthsImage from '../assets/games/deux-verites.webp'
+import werewolfImage from '../assets/games/loup.webp'
 import type { Message } from '../i18n'
 
 export type GameDefinition = {
@@ -304,5 +305,30 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['player-selection', 'writing', 'secret-vote', 'pass-option'],
     players: '2 à 30 joueurs',
+  },
+  {
+    id: 'werewolf',
+    title: 'Le Loup',
+    category: 'Rôles secrets',
+    image: werewolfImage,
+    tagline: 'La nuit, les loups attaquent. Le jour, le village les démasque.',
+    description: 'Loups-garous, voyante, sorcière et villageois : chacun reçoit un rôle secret. Débattez, bluffez et votez pour sauver le village.',
+    objective: 'Village : éliminer tous les loups. Loups : devenir aussi nombreux que les villageois.',
+    rules: [
+      'Le serveur distribue les rôles en secret : personne ne les connaît tous.',
+      'La nuit, les loups choisissent une victime ; la voyante découvre un rôle ; la sorcière peut sauver ou empoisonner, une fois chacune.',
+      'Le jour, les morts de la nuit et leur rôle sont annoncés.',
+      'Le village débat puis vote en secret pour éliminer un suspect.',
+      'Les joueurs éliminés regardent la suite sans agir.',
+    ],
+    howToPlay: [
+      'Regarde ton rôle en cachant ton écran.',
+      'La nuit, agis en silence si ton rôle le permet.',
+      'Le jour, écoute les annonces et débattez.',
+      'Vote en secret pour éliminer un suspect.',
+      'On recommence jusqu’à la victoire d’un camp.',
+    ],
+    mechanics: ['secret-roles', 'night-actions', 'secret-vote', 'auto-moderator'],
+    players: '6 à 30 joueurs',
   },
 ]

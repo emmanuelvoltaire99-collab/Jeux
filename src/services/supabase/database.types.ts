@@ -275,6 +275,30 @@ export interface Database {
         Args: { p_round_id: string }
         Returns: undefined
       }
+      get_werewolf_card: {
+        Args: { p_round_id: string }
+        Returns: Json
+      }
+      werewolf_wolf_vote: {
+        Args: { p_round_id: string, p_target_member_id: string }
+        Returns: undefined
+      }
+      werewolf_seer_look: {
+        Args: { p_round_id: string, p_target_member_id: string }
+        Returns: string
+      }
+      werewolf_witch_act: {
+        Args: { p_round_id: string, p_heal: boolean, p_poison_member_id: string | null }
+        Returns: undefined
+      }
+      werewolf_day_vote: {
+        Args: { p_round_id: string, p_target_member_id: string }
+        Returns: undefined
+      }
+      advance_werewolf: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
       get_impostor_card: {
         Args: { p_round_id: string }
         Returns: { role: 'player' | 'impostor' | 'spectator', word?: string }
