@@ -42,7 +42,7 @@ export async function loadGameSnapshot(sessionId: string): Promise<GameSnapshot>
 
   const [sessionResult, gamesResult] = await Promise.all([
     supabase.from('game_sessions').select('*').eq('id', sessionId).single(),
-    supabase.from('game_session_games').select('*').eq('session_id', sessionId).order('created_at').order('id'),
+    supabase.from('game_session_games').select('*').eq('session_id', sessionId).order('position').order('created_at').order('id'),
   ])
 
   if (sessionResult.error) throw sessionResult.error
@@ -60,9 +60,11 @@ export async function loadGameSnapshot(sessionId: string): Promise<GameSnapshot>
     .order('round_number')
   if (roundsResult.error) throw roundsResult.error
 
-  const roundIds = roundsResult.data.map((round) => round.id)
+  // Réponses et votes du jeu en cours seulement : l'historique se lit manche par manche (get_round_results).
+  const activeIds = new Set(gamesResult.data.filter((game) => game.status === 'active').map((game) => game.id))
+  const roundIds = roundsResult.data.filter((round) => activeIds.has(round.session_game_id)).map((round) => round.id)
   if (roundIds.length === 0) {
-    return { session: sessionResult.data, games: gamesResult.data, rounds: [], answers: [], votes: [] }
+    return { session: sessionResult.data, games: gamesResult.data, rounds: roundsResult.data, answers: [], votes: [] }
   }
 
   const [answersResult, votesResult] = await Promise.all([
@@ -246,6 +248,29 @@ export async function startGame(sessionGameId: string, roundCount: number, setti
     p_round_count: roundCount,
     p_settings: settings,
   })
+  if (error) throw error
+}
+
+/** Programme de la soirée : réservé à l'hôte, vérifié par le serveur. */
+export async function addProgramGame(sessionId: string, gameId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('add_program_game', { p_session_id: sessionId, p_game_id: gameId })
+  if (error) throw error
+}
+
+/** Nouvelle partie du même jeu ; l'ancienne reste dans l'historique. */
+export async function replayGame(sessionGameId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('replay_game', { p_session_game_id: sessionGameId })
+  if (error) throw error
+}
+
+/** Retire un jeu en attente ou abandonne la partie en cours. */
+export async function cancelGame(sessionGameId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('cancel_game', { p_session_game_id: sessionGameId })
+  if (error) throw error
+}
+
+export async function reorderProgram(sessionId: string, sessionGameIds: string[]): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('reorder_program', { p_session_id: sessionId, p_session_game_ids: sessionGameIds })
   if (error) throw error
 }
 

@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { gameCatalog } from '../data/gameCatalog'
-import { adultLevels, contentLevels, musicSources, wheelCategories, type Option } from '../data/gameOptions'
+import { adultLevels, contentLevels, getRoundChoices, musicSources, wheelCategories, type Option } from '../data/gameOptions'
 import type { GameSessionGameRow } from '../services/supabase/database.types'
 import { startGame } from '../services/supabase/games'
-import type { RunAction } from './games/gameProps'
+import { readField, readList, readNumber, type RunAction } from './games/gameProps'
 import { t } from '../i18n'
 
 type GameSetupProps = {
-  games: GameSessionGameRow[]
+  game: GameSessionGameRow
+  memberCount: number
   isAdult: boolean
   isAction: boolean
   onAction: RunAction
@@ -39,34 +39,47 @@ function ToggleList({ legend, options, selected, onChange }: {
 function NumberSelect({ label, value, options, unit = '', onChange }: {
   label: string
   value: number
-  options: number[]
+  options: (number | { value: number, label: string })[]
   unit?: string
   onChange: (value: number) => void
 }) {
   return (
     <label className="round-count-control">{label}
       <select value={value} onChange={(event) => onChange(Number(event.target.value))}>
-        {options.map((option) => <option key={option} value={option}>{option}{unit}</option>)}
+        {options.map((option) => typeof option === 'number'
+          ? <option key={option} value={option}>{option}{unit}</option>
+          : <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </label>
   )
 }
 
-export function GameSetup({ games, isAdult, isAction, onAction }: GameSetupProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [roundCount, setRoundCount] = useState(3)
-  const [categories, setCategories] = useState(wheelCategories.map((category) => category.id))
-  const [levels, setLevels] = useState(isAdult ? ['easy', 'medium', 'hard'] : ['easy', 'medium'])
-  const [sources, setSources] = useState(['cameroon', 'africa', 'world'])
-  const [duration, setDuration] = useState(60)
-  const [maxPasses, setMaxPasses] = useState(1)
-  const [maxRespins, setMaxRespins] = useState(1)
-  const [maxReplacements, setMaxReplacements] = useState(1)
+/** Réglages d'un jeu du programme, puis lancement. Monté avec `key={game.id}`. */
+export function GameSetup({ game: selected, memberCount, isAdult, isAction, onAction }: GameSetupProps) {
+  const [roundCount, setRoundCount] = useState(selected.round_count)
+  // Un jeu rejoué reprend les réglages de la partie précédente.
+  const previous = selected.settings
+  const listOr = (key: string, fallback: string[]) => {
+    const values = readList(previous, key)
+    return values.length > 0 ? values : fallback
+  }
+  const numberOr = (key: string, fallback: number) => typeof readField(previous, key) === 'number' ? readNumber(previous, key) : fallback
+  const [categories, setCategories] = useState(() => listOr('categories', wheelCategories.map((category) => category.id)))
+  const [levels, setLevels] = useState(() => listOr('levels', isAdult ? ['easy', 'medium', 'hard'] : ['easy', 'medium']))
+  const [sources, setSources] = useState(() => listOr('sources', ['cameroon', 'africa', 'world']))
+  const [duration, setDuration] = useState(() => numberOr('duration', 60))
+  const [maxPasses, setMaxPasses] = useState(() => numberOr('max_passes', 1))
+  const [maxRespins, setMaxRespins] = useState(() => numberOr('max_respins', 1))
+  const [maxReplacements, setMaxReplacements] = useState(() => numberOr('max_replacements', 1))
+  const roundChoices = getRoundChoices(selected.game_id, memberCount)
+  if (!roundChoices.some((choice) => choice.value === roundCount)) {
+    roundChoices.push({ value: roundCount, label: String(roundCount) })
+    roundChoices.sort((a, b) => a.value - b.value)
+  }
 
-  const selected = games.find((game) => game.id === selectedId) ?? null
-  const hasLevels = isAdult || selected?.game_id === 'never-have-i-ever'
-  const isIncomplete = (selected?.game_id === 'lucky-wheel' && categories.length === 0)
-    || (selected?.game_id === 'music-quiz' && sources.length === 0)
+  const hasLevels = isAdult || selected.game_id === 'never-have-i-ever'
+  const isIncomplete = (selected.game_id === 'lucky-wheel' && categories.length === 0)
+    || (selected.game_id === 'music-quiz' && sources.length === 0)
     || (hasLevels && levels.length === 0)
 
   // Le serveur ne retient que les réglages utiles au jeu choisi.
@@ -74,27 +87,8 @@ export function GameSetup({ games, isAdult, isAction, onAction }: GameSetupProps
 
   return (
     <>
-      <div className="game-choice-list">
-        {games.map((game) => {
-          const definition = gameCatalog.find((item) => item.id === game.game_id)
-          return <button
-            type="button"
-            key={game.id}
-            aria-pressed={game.id === selectedId}
-            onClick={() => {
-              setSelectedId(game.id)
-              setRoundCount(game.round_count)
-            }}
-          >
-            {definition && <img src={definition.image} alt="" width="768" height="768" />}
-            {definition ? t(definition.title) : game.game_id}
-          </button>
-        })}
-      </div>
-
-      {selected && (
         <div className="game-settings">
-          <NumberSelect label={t('Nombre de manches')} value={roundCount} options={[1, 2, 3, 4, 5]} onChange={setRoundCount} />
+          <NumberSelect label={t('Nombre de manches')} value={roundCount} options={roundChoices} onChange={setRoundCount} />
           {selected.game_id === 'lucky-wheel' && (
             <>
               <NumberSelect label={t('Relances par joueur')} value={maxRespins} options={[0, 1, 2, 3]} onChange={setMaxRespins} />
@@ -119,7 +113,6 @@ export function GameSetup({ games, isAdult, isAction, onAction }: GameSetupProps
           {selected.game_id === 'truth-or-dare' && <NumberSelect label={t('Remplacements par tour')} value={maxReplacements} options={[0, 1, 2, 3]} onChange={setMaxReplacements} />}
           <button className="start-button" type="button" disabled={isAction || isIncomplete} onClick={() => onAction(() => startGame(selected.id, roundCount, settings))}>{t('Lancer ce jeu')}</button>
         </div>
-      )}
     </>
   )
 }

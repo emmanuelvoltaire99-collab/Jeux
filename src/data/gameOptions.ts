@@ -130,3 +130,32 @@ export function getLabel(options: Option[], id: string | null): string | null {
   const option = options.find((item) => item.id === id)
   return option ? t(option.label) : null
 }
+
+/**
+ * Limites de chaque jeu, comme dans `game_catalog` côté serveur, qui les vérifie.
+ * `rotates` : un joueur est désigné à chaque manche, chacun son tour.
+ */
+export const gameLimits: Record<string, { maxRounds: number, rotates: boolean }> = {
+  'photo-mystery': { maxRounds: 30, rotates: true },
+  'lucky-wheel': { maxRounds: 60, rotates: true },
+  'never-have-i-ever': { maxRounds: 30, rotates: false },
+  'word-guess': { maxRounds: 30, rotates: true },
+  'best-friends-quiz': { maxRounds: 30, rotates: true },
+  'music-quiz': { maxRounds: 30, rotates: false },
+  'most-likely': { maxRounds: 30, rotates: false },
+  'truth-or-dare': { maxRounds: 60, rotates: true },
+}
+
+const roundSteps = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30]
+
+/** Choix du nombre de manches : les paliers, plus un ou deux tours de table pour les jeux à tour de rôle. */
+export function getRoundChoices(gameId: string, memberCount: number): { value: number, label: string }[] {
+  const limits = gameLimits[gameId] ?? { maxRounds: 5, rotates: false }
+  const choices = new Map<number, string>()
+  for (const step of roundSteps) if (step <= limits.maxRounds) choices.set(step, String(step))
+  if (limits.rotates) {
+    if (memberCount <= limits.maxRounds) choices.set(memberCount, t('{count} · un tour de table', { count: memberCount }))
+    if (memberCount * 2 <= limits.maxRounds) choices.set(memberCount * 2, t('{count} · deux tours de table', { count: memberCount * 2 }))
+  }
+  return [...choices].sort(([a], [b]) => a - b).map(([value, label]) => ({ value, label }))
+}

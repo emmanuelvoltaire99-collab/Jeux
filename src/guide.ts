@@ -60,8 +60,8 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
         : waiting(1, t('{host} choisit le prochain jeu.', { host }))
     }
     return isHost
-      ? mine(3, t('Tous les jeux sont terminés. Tu peux terminer la session.'))
-      : waiting(3, t('Tous les jeux sont terminés.'))
+      ? mine(1, t('Ajoute ou rejoue un jeu, ou termine la session.'))
+      : waiting(1, t('{host} prépare la suite de la soirée.', { host }))
   }
 
   const rounds = snapshot.rounds.filter((item) => item.session_game_id === game.id)

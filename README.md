@@ -83,6 +83,30 @@ Niveaux adultes (`game_content.difficulty`) : `easy` Piquant, `medium` Osé, `ha
 Sans filtre. Catégorie et tags sont dans `game_content.payload`. Chacun peut passer
 sans pénalité : `pass_challenge` pour un tour, `pass_answer` pour une réponse.
 
+## Programme de la soirée
+
+- `game_catalog` liste les jeux côté serveur : mode (`round_based`, `turn_based`,
+  `collective`, `continuous`, `phase_based`), joueurs minimum et maximum, manches
+  maximum. Les contraintes de `game_content` et `game_session_games` y renvoient.
+- `game_session_games` est le programme : chaque ligne est une partie, rangée par
+  `position`. Un même jeu peut y figurer plusieurs fois.
+- L’hôte ajoute un jeu à tout moment (`add_program_game`), le retire ou abandonne
+  la partie en cours (`cancel_game`, statut `cancelled`), réordonne les jeux en
+  attente (`reorder_program`) et rejoue un jeu terminé (`replay_game`). Rejouer crée
+  une nouvelle partie : les anciennes et leurs manches restent dans l’historique.
+- Le nombre de manches dépend du jeu (30 au plus, 60 pour La Roue et Action ou
+  Vérité, soit deux tours de table à 30 joueurs).
+
+## Discussion et reprise de l’animation
+
+- `room_messages` : discussion de la salle, en temps réel, lisible par les seuls
+  membres actifs. L’écriture passe par `send_room_message` (300 caractères, 5
+  messages en 10 secondes au plus). L’auteur ou l’hôte retire un message.
+- `room_presence` : dernier signe de vie de chaque joueur (`touch_presence`, toutes
+  les 30 secondes), illisible directement et hors du temps réel. Si l’hôte ne
+  répond plus depuis 3 minutes, un autre joueur peut reprendre l’animation
+  (`claim_host`).
+
 ## Guide et langues
 
 Un bandeau (`src/guide.ts`, `GuideBanner`) montre l’étape en cours et dit à chaque

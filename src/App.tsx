@@ -45,22 +45,13 @@ import { GameRoom } from './components/GameRoom'
 import './App.css'
 import { setLanguage, t, translate, useLanguage, type Language, type Message } from './i18n'
 import { getGameGuide } from './guide'
+import { getErrorMessage } from './services/errors'
+import { RoomChat } from './components/RoomChat'
+import { HostWatch } from './components/HostWatch'
 
 type ModalType = 'create' | 'join' | 'profile' | 'game' | null
 type RoomVisibility = 'private' | 'public'
 
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message
-  if (
-    typeof error === 'object'
-    && error !== null
-    && 'message' in error
-    && typeof error.message === 'string'
-  ) {
-    return error.message
-  }
-  return t('Une erreur inattendue est survenue. Réessaie.')
-}
 
 const playModeHints: Record<string, Message> = {
   in_person: 'Vous êtes réunis : défis à voix haute, en mouvement et entre voisins',
@@ -485,6 +476,8 @@ function App() {
       <main>
         {route === 'room' && !roomSnapshot && <p className="room-message" role="status">{t('Retour dans ta salle…')}</p>}
 
+        {route === 'room' && roomSnapshot && <HostWatch room={roomSnapshot} />}
+
         {route === 'room' && roomSnapshot?.room.status === 'waiting' && (
           <Lobby
             snapshot={roomSnapshot}
@@ -541,6 +534,8 @@ function App() {
           />
         )}
       </main>
+
+      {route === 'room' && roomSnapshot && roomSnapshot.room.status !== 'finished' && <RoomChat key={roomSnapshot.room.id} room={roomSnapshot} />}
 
       <footer className="footer"><Brand /><p>Play together. Laugh together.</p></footer>
 

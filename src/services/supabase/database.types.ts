@@ -47,11 +47,21 @@ export type GameSessionGameRow = {
   session_id: string
   game_id: string
   round_count: number
-  status: 'pending' | 'active' | 'completed' | 'skipped'
+  status: 'pending' | 'active' | 'completed' | 'skipped' | 'cancelled'
   settings: Json
+  /** Ordre dans le programme de la soirée. */
+  position: number
   selected_by_member_id: string | null
   started_at: string | null
   finished_at: string | null
+  created_at: string
+}
+
+export type RoomMessageRow = {
+  id: string
+  room_id: string
+  member_id: string
+  body: string
   created_at: string
 }
 
@@ -125,6 +135,7 @@ export interface Database {
       game_content: Table<GameContentRow>
       game_answers: Table<GameAnswerRow>
       game_votes: Table<GameVoteRow>
+      room_messages: Table<RoomMessageRow>
     }
     Views: Record<string, never>
     Functions: {
@@ -173,6 +184,38 @@ export interface Database {
           is_adult: boolean
           language: 'fr' | 'en'
         }[]
+      }
+      add_program_game: {
+        Args: { p_session_id: string, p_game_id: string }
+        Returns: GameSessionGameRow
+      }
+      replay_game: {
+        Args: { p_session_game_id: string }
+        Returns: GameSessionGameRow
+      }
+      cancel_game: {
+        Args: { p_session_game_id: string }
+        Returns: GameSessionGameRow
+      }
+      reorder_program: {
+        Args: { p_session_id: string, p_session_game_ids: string[] }
+        Returns: undefined
+      }
+      send_room_message: {
+        Args: { p_room_id: string, p_body: string }
+        Returns: RoomMessageRow
+      }
+      delete_room_message: {
+        Args: { p_message_id: string }
+        Returns: undefined
+      }
+      touch_presence: {
+        Args: { p_room_id: string }
+        Returns: { host_idle_seconds: number | null }
+      }
+      claim_host: {
+        Args: { p_room_id: string }
+        Returns: undefined
       }
       leave_room: {
         Args: { p_room_id: string }

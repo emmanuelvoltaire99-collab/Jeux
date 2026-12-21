@@ -1,7 +1,8 @@
-import { useEffect, type ComponentType } from 'react'
-import { BookOpen } from 'lucide-react'
+import { useEffect, useState, type ComponentType } from 'react'
+import { BookOpen, ListOrdered } from 'lucide-react'
 import type { RoomSnapshot } from '../services/supabase/rooms'
 import {
+  cancelGame,
   finishGame,
   finishSession,
   lockRound,
@@ -19,7 +20,7 @@ import { GuideBanner } from './GuideBanner'
 import { Avatar } from './Avatar'
 import { RoomBadges } from './RoomBadges'
 import { CustomContent } from './CustomContent'
-import { GameSetup } from './GameSetup'
+import { ProgramPanel } from './ProgramPanel'
 import { readField, readList, readText, type GameProps, type RunAction } from './games/gameProps'
 import { Countdown } from './games/Countdown'
 import { PassAnswer } from './games/PassAnswer'
@@ -78,6 +79,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
   const isFinished = snapshot.session.status === 'finished'
   const activeGame = snapshot.games.find((game) => game.status === 'active') ?? null
   const pendingGames = snapshot.games.filter((game) => game.status === 'pending')
+  const [isConfirmingAbandon, setIsConfirmingAbandon] = useState(false)
   const gameId = activeGame?.game_id ?? ''
 
   // Les manches sont triées par numéro : la dernière est la manche courante.
@@ -102,12 +104,12 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
   const guide = getGameGuide(room, snapshot)
 
   // Une fois Photo Mystère terminé, chaque présentateur efface ses propres photos.
-  const photoGame = snapshot.games.find((game) => game.game_id === 'photo-mystery')
-  const myFinishedPhotos = photoGame && ['completed', 'skipped'].includes(photoGame.status)
-    ? snapshot.rounds
-      .filter((item) => item.session_game_id === photoGame.id && item.current_player_id === currentMember?.id)
-      .map((item) => item.id).join()
-    : ''
+  const finishedPhotoGames = new Set(snapshot.games
+    .filter((game) => game.game_id === 'photo-mystery' && ['completed', 'skipped', 'cancelled'].includes(game.status))
+    .map((game) => game.id))
+  const myFinishedPhotos = snapshot.rounds
+    .filter((item) => finishedPhotoGames.has(item.session_game_id) && item.current_player_id === currentMember?.id)
+    .map((item) => item.id).join()
   useEffect(() => {
     if (myFinishedPhotos) void deletePhotos(roomId, myFinishedPhotos.split(',')).catch(() => undefined)
   }, [roomId, myFinishedPhotos])
@@ -139,13 +141,8 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
 
       {!isFinished && !activeGame && (
         <div className="game-selection">
-          {isHost && pendingGames.length > 0 && (
-            <>
-              <h3>{t('Choisis le prochain jeu')}</h3>
-              <GameSetup games={pendingGames} isAdult={room.room.is_adult} isAction={isAction} onAction={onAction} />
-            </>
-          )}
-          <CustomContent room={room} gameIds={pendingGames.map((game) => game.game_id)} />
+          <ProgramPanel room={room} snapshot={snapshot} isAction={isAction} onAction={onAction} />
+          <CustomContent room={room} gameIds={gameCatalog.map((game) => game.id)} />
         </div>
       )}
 
@@ -211,10 +208,28 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
                 {round && !isRoundOver && <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => skipRound(round.id))}>{t('Passer la manche')}</button>}
                 {isRoundOver && hasRoundsLeft && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => startNextRound(activeGame.id))}>{t('Démarrer la manche {count}', { count: rounds.length + 1 })}</button>}
                 {isRoundOver && !hasRoundsLeft && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => finishGame(activeGame.id))}>{t('Terminer le jeu')}</button>}
+                {hasRoundsLeft && (isConfirmingAbandon
+                  ? (
+                    <span className="confirm-abandon" role="group" aria-label={t('Abandonner ce jeu ?')}>
+                      <button className="leave-button is-danger" type="button" disabled={isAction} onClick={() => {
+                        setIsConfirmingAbandon(false)
+                        onAction(() => cancelGame(activeGame.id))
+                      }}>{t('Oui, abandonner ce jeu')}</button>
+                      <button className="leave-button" type="button" onClick={() => setIsConfirmingAbandon(false)}>{t('Continuer')}</button>
+                    </span>
+                  )
+                  : <button className="leave-button" type="button" disabled={isAction} onClick={() => setIsConfirmingAbandon(true)}>{t('Abandonner le jeu')}</button>)}
               </>
             )}
           </div>
         </div>
+      )}
+
+      {!isFinished && activeGame && (
+        <details className="program-drawer">
+          <summary><ListOrdered size={17} aria-hidden="true" /> {t('Programme de la soirée')} <span>{pendingGames.length}</span></summary>
+          <ProgramPanel room={room} snapshot={snapshot} isAction={isAction} onAction={onAction} />
+        </details>
       )}
 
       <div className="game-room-participants" aria-label={t('Participants présents')}>
