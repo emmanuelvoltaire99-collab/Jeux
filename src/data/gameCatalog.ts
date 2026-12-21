@@ -7,6 +7,7 @@ import bestFriendsQuizImage from '../assets/games/connais-mieux.webp'
 import musicQuizImage from '../assets/games/devine-chanson.webp'
 import mostLikelyImage from '../assets/games/plus-susceptible.webp'
 import truthOrDareImage from '../assets/games/action-verite.webp'
+import impostorImage from '../assets/games/imposteur.webp'
 import type { Message } from '../i18n'
 
 export type GameDefinition = {
@@ -226,5 +227,30 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['player-selection', 'choice', 'challenge', 'pass-option'],
     players: '2 à 30 joueurs',
+  },
+  {
+    id: 'impostor',
+    title: 'Imposter',
+    category: 'Bluff',
+    image: impostorImage,
+    tagline: 'Tout le monde a le mot… sauf l’imposteur.',
+    description: 'Un mot secret pour tous, sauf pour un imposteur qui doit faire semblant. Trouvez qui bluffe avant qu’il ne devine le mot.',
+    objective: 'Démasquer l’imposteur, ou, si c’est toi, passer inaperçu.',
+    rules: [
+      'Le serveur choisit un mot et un ou plusieurs imposteurs.',
+      'Les joueurs voient le mot, les imposteurs ne voient que leur rôle.',
+      'Chacun donne un indice à son tour, sans prononcer le mot.',
+      'Le groupe discute puis vote en secret.',
+      'Un imposteur démasqué peut encore gagner en devinant le mot.',
+    ],
+    howToPlay: [
+      'Regarde ta carte en cachant ton écran.',
+      'Donne un indice court quand c’est ton tour.',
+      'Discutez : qui semble ne pas connaître le mot ?',
+      'Votez en secret pour le suspect.',
+      'La révélation montre le mot, les imposteurs et les votes.',
+    ],
+    mechanics: ['secret-roles', 'turn-order', 'secret-vote', 'last-chance'],
+    players: '3 à 30 joueurs',
   },
 ]

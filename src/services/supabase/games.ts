@@ -330,3 +330,33 @@ export async function deleteCustomContent(contentId: string): Promise<void> {
   const { error } = await getSupabaseClient().rpc('delete_custom_content', { p_content_id: contentId })
   if (error) throw error
 }
+
+export type ImpostorCard = { role: 'player' | 'impostor' | 'spectator', word?: string }
+
+/** Carte de ce joueur : le mot, ou seulement son rôle d'imposteur. */
+export async function getImpostorCard(roundId: string): Promise<ImpostorCard> {
+  const { data, error } = await getSupabaseClient().rpc('get_impostor_card', { p_round_id: roundId })
+  if (error) throw error
+  return data
+}
+
+export async function submitImpostorClue(roundId: string, text: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('submit_impostor_clue', { p_round_id: roundId, p_text: text })
+  if (error) throw error
+}
+
+export async function voteImpostor(roundId: string, targetMemberId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('vote_impostor', { p_round_id: roundId, p_target_member_id: targetMemberId })
+  if (error) throw error
+}
+
+export async function guessImpostorWord(roundId: string, text: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('guess_impostor_word', { p_round_id: roundId, p_text: text })
+  if (error) throw error
+}
+
+/** Hôte : passe le tour d'un absent, ouvre ou clôt le vote, termine la dernière chance. */
+export async function advanceImpostor(roundId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('advance_impostor', { p_round_id: roundId })
+  if (error) throw error
+}

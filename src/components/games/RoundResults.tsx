@@ -19,7 +19,7 @@ type RoundResultsProps = {
 }
 
 function Solution({ gameId, secret }: { gameId: string, secret: RoundResultsData['round']['secret_data'] }) {
-  if (gameId === 'word-guess') return <p>{t('Le mot était :')} <strong>{readText(secret, 'word')}</strong></p>
+  if (gameId === 'word-guess' || gameId === 'impostor') return <p>{t('Le mot était :')} <strong>{readText(secret, 'word')}</strong></p>
   if (gameId === 'photo-mystery') return <p>{t('La réponse était :')} <strong>{readText(secret, 'answer')}</strong></p>
   if (gameId === 'music-quiz') {
     const title = readText(secret, 'title')
@@ -53,6 +53,27 @@ function ChallengeSummary({ round, currentPlayer, members }: RoundResultsProps) 
 export function RoundResults(props: RoundResultsProps) {
   if (props.gameId === 'lucky-wheel' || props.gameId === 'truth-or-dare') return <ChallengeSummary {...props} />
   return <SecretResults {...props} />
+}
+
+/** Issue d'une manche d'Imposter : qui gagne, pourquoi, et qui étaient les imposteurs. */
+function ImpostorOutcome({ round, secret, members }: { round: PublicGameRoundRow, secret: RoundResultsData['round']['secret_data'], members: RoomMemberRow[] }) {
+  const nameOf = (id: string | null) => members.find((member) => member.id === id)?.nickname ?? t('Un ancien joueur')
+  const accused = nameOf(readText(round.round_data, 'accused'))
+  const impostors = readList(secret, 'impostors').map(nameOf)
+  const guess = readText(secret, 'guess')
+  const outcomes: Record<string, string> = {
+    found: t('Imposteur démasqué : les joueurs gagnent !'),
+    word_guessed: t('{name} a deviné le mot : l’imposteur gagne !', { name: accused }),
+    wrong_accusation: t('{name} était innocent : les imposteurs gagnent !', { name: accused }),
+    no_majority: t('Pas de majorité : les imposteurs s’en sortent.'),
+  }
+  return (
+    <>
+      <p className="impostor-outcome"><strong>{outcomes[readText(round.round_data, 'reason') ?? ''] ?? ''}</strong></p>
+      <p>{impostors.length > 1 ? t('Les imposteurs :') : t('L’imposteur :')} <strong>{impostors.join(', ')}</strong></p>
+      {guess && <p>{t('{name} a tenté : « {text} »', { name: accused, text: guess })}</p>}
+    </>
+  )
 }
 
 function SecretResults({ roomId, round, gameId, members }: RoundResultsProps) {
@@ -96,7 +117,8 @@ function SecretResults({ roomId, round, gameId, members }: RoundResultsProps) {
       <div className="revealed-results" role="status">
         <span className="section-kicker">{t('Résultats')}</span>
         <Solution gameId={gameId} secret={results.round.secret_data} />
-        {designated.length > 0 && <p>{designated.length > 1 ? t('Égalité entre :') : t('Le groupe a désigné :')} <strong>{designated.join(', ')}</strong></p>}
+        {gameId === 'impostor' && <ImpostorOutcome round={round} secret={results.round.secret_data} members={members} />}
+        {gameId !== 'impostor' && designated.length > 0 && <p>{designated.length > 1 ? t('Égalité entre :') : t('Le groupe a désigné :')} <strong>{designated.join(', ')}</strong></p>}
         {passed.length > 0 && <p>{passed.length > 1 ? t('{names} ont passé.', { names: passed.join(', ') }) : t('{names} a passé.', { names: passed.join(', ') })}</p>}
         {answers.length === 0 && results.votes.length === 0 && <p>{t('Aucune réponse pour cette manche.')}</p>}
         <ul>

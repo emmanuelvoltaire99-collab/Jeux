@@ -97,6 +97,22 @@ sans pénalité : `pass_challenge` pour un tour, `pass_answer` pour une réponse
 - Le nombre de manches dépend du jeu (30 au plus, 60 pour La Roue et Action ou
   Vérité, soit deux tours de table à 30 joueurs).
 
+## Imposter
+
+Jeu à phases, de 3 à 30 joueurs. À chaque manche, le serveur tire un mot dans la
+bibliothèque de « Devine le mot » (langue et niveau de la salle) et un à trois
+imposteurs : 1 jusqu’à 5 joueurs, 2 jusqu’à 9, 3 au-delà. Déroulé dans
+`round_data.phase` : `clues` → `discussion` → `vote` → `last_chance` → `revealed`.
+
+- Le mot et les imposteurs restent dans `secret_data`. Chacun lit sa carte avec
+  `get_impostor_card` : le mot, ou seulement son rôle.
+- Indices dans un ordre tiré au sort (`submit_impostor_clue`, 1 à 3 tours). Un
+  joueur ne peut pas écrire le mot ; ce contrôle épargne les imposteurs, pour
+  qu’un refus ne leur apprenne rien.
+- Vote secret (`vote_impostor`), dépouillé dès que tous ont voté. Un imposteur
+  désigné peut voler la victoire en devinant le mot (`guess_impostor_word`).
+  L’hôte fait avancer la manche si quelqu’un manque (`advance_impostor`).
+
 ## Discussion et reprise de l’animation
 
 - `room_messages` : discussion de la salle, en temps réel, lisible par les seuls

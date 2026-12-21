@@ -458,3 +458,26 @@ button.program-pick { min-height:50px; cursor:pointer; }
   .program-item { flex-wrap:wrap; }
   .program-tools .icon-button { width:40px; height:40px; }
 }
+
+/* Imposter */
+.impostor { display:grid; gap:14px; }
+.impostor-card { display:grid; justify-items:center; gap:8px; padding:24px 18px 18px; border-radius:20px; color:#f8f6f2; background:linear-gradient(150deg, #292238, #4a3d61); text-align:center; }
+.impostor-card > span { color:rgba(248,246,242,.78); font-size:15px; }
+.impostor-card strong { font:500 34px/1.15 Georgia,serif; overflow-wrap:anywhere; }
+.impostor-card small { color:#d6afc0; font-size:13px; font-weight:700; }
+.impostor-card svg { color:#d6afc0; }
+.impostor-card .leave-button { margin-top:6px; border-color:rgba(184,169,206,.45); color:#f8f6f2; background:rgba(184,169,206,.14); }
+.impostor-phases { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
+.impostor-phases li { flex:1 1 auto; padding:7px 10px; border-radius:999px; color:var(--secondary); background:var(--surface); font-size:12px; font-weight:700; text-align:center; }
+.impostor-phases li[aria-current] { color:var(--surface); background:var(--accent); }
+.impostor-clues { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.impostor-clues li { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:9px 12px; border:1px solid var(--border); border-radius:12px; background:var(--surface); animation:clue-in 220ms ease-out; }
+@keyframes clue-in { from { opacity:0; transform:translateY(6px); } }
+.impostor-clues span { color:var(--secondary); font-size:13px; font-weight:700; }
+.impostor-clues strong { color:var(--ink); font-size:16px; }
+.impostor-clues em { color:var(--secondary); font-size:14px; }
+.impostor-accused, .impostor-outcome { margin:0; color:var(--ink); font-size:17px; }
+.impostor .role-note svg { vertical-align:-3px; }
+.setting-check { display:flex; align-items:center; gap:9px; color:var(--ink); font-size:14px; font-weight:600; }
+.setting-check input { width:18px; height:18px; accent-color:var(--accent); }
+@media (prefers-reduced-motion:reduce) { .impostor-clues li { animation:none; } }

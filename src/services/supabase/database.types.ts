@@ -217,6 +217,26 @@ export interface Database {
         Args: { p_room_id: string }
         Returns: undefined
       }
+      get_impostor_card: {
+        Args: { p_round_id: string }
+        Returns: { role: 'player' | 'impostor' | 'spectator', word?: string }
+      }
+      submit_impostor_clue: {
+        Args: { p_round_id: string, p_text: string }
+        Returns: undefined
+      }
+      vote_impostor: {
+        Args: { p_round_id: string, p_target_member_id: string }
+        Returns: undefined
+      }
+      guess_impostor_word: {
+        Args: { p_round_id: string, p_text: string }
+        Returns: undefined
+      }
+      advance_impostor: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
       leave_room: {
         Args: { p_room_id: string }
         Returns: undefined

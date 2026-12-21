@@ -71,6 +71,11 @@ export function GameSetup({ game: selected, memberCount, isAdult, isAction, onAc
   const [maxPasses, setMaxPasses] = useState(() => numberOr('max_passes', 1))
   const [maxRespins, setMaxRespins] = useState(() => numberOr('max_respins', 1))
   const [maxReplacements, setMaxReplacements] = useState(() => numberOr('max_replacements', 1))
+  const [impostors, setImpostors] = useState(() => numberOr('impostors', 1))
+  const [clueRounds, setClueRounds] = useState(() => numberOr('clue_rounds', 1))
+  const [showCategory, setShowCategory] = useState(() => readField(previous, 'show_category') !== false)
+  // Même règle que le serveur : 1 imposteur jusqu'à 5 joueurs, 2 jusqu'à 9, puis 3.
+  const maxImpostors = memberCount < 6 ? 1 : memberCount < 10 ? 2 : 3
   const roundChoices = getRoundChoices(selected.game_id, memberCount)
   if (!roundChoices.some((choice) => choice.value === roundCount)) {
     roundChoices.push({ value: roundCount, label: String(roundCount) })
@@ -83,7 +88,7 @@ export function GameSetup({ game: selected, memberCount, isAdult, isAction, onAc
     || (hasLevels && levels.length === 0)
 
   // Le serveur ne retient que les réglages utiles au jeu choisi.
-  const settings = { categories, levels, sources, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements }
+  const settings = { categories, levels, sources, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements, impostors: Math.min(impostors, maxImpostors), clue_rounds: clueRounds, show_category: showCategory }
 
   return (
     <>
@@ -108,6 +113,14 @@ export function GameSetup({ game: selected, memberCount, isAdult, isAction, onAc
               <NumberSelect label={t('Temps par mot')} value={duration} options={[30, 60, 90, 120, 180]} unit={` ${t('secondes')}`} onChange={setDuration} />
               <NumberSelect label={t('Changements de mot')} value={maxPasses} options={[0, 1, 2, 3]} onChange={setMaxPasses} />
               <p className="role-note">{t('Cinq indices apparaissent au fil du temps, jusqu’à la moitié des lettres du mot.')}</p>
+            </>
+          )}
+          {selected.game_id === 'impostor' && (
+            <>
+              <NumberSelect label={t('Imposteurs')} value={Math.min(impostors, maxImpostors)} options={[1, 2, 3].filter((count) => count <= maxImpostors)} onChange={setImpostors} />
+              <NumberSelect label={t('Tours d’indices')} value={clueRounds} options={[1, 2, 3]} onChange={setClueRounds} />
+              <label className="setting-check"><input type="checkbox" checked={showCategory} onChange={(event) => setShowCategory(event.target.checked)} /> {t('Montrer la catégorie du mot à tous, imposteurs compris')}</label>
+              {memberCount < 3 && <p className="role-note">{t('Il faut au moins 3 joueurs pour Imposter.')}</p>}
             </>
           )}
           {selected.game_id === 'truth-or-dare' && <NumberSelect label={t('Remplacements par tour')} value={maxReplacements} options={[0, 1, 2, 3]} onChange={setMaxReplacements} />}

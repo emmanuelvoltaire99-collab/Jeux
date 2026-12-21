@@ -34,6 +34,7 @@ import { BestFriendsQuizGame } from './games/BestFriendsQuizGame'
 import { MusicQuizGame } from './games/MusicQuizGame'
 import { MostLikelyGame } from './games/MostLikelyGame'
 import { TruthOrDareGame } from './games/TruthOrDareGame'
+import { ImpostorGame } from './games/ImpostorGame'
 import { t, type Message } from '../i18n'
 
 export type GameRoomProps = {
@@ -56,6 +57,7 @@ const gameViews: Record<string, ComponentType<GameProps>> = {
   'music-quiz': MusicQuizGame,
   'most-likely': MostLikelyGame,
   'truth-or-dare': TruthOrDareGame,
+  impostor: ImpostorGame,
 }
 
 /** Jeux où seul le joueur désigné agit : ni réponses, ni verrouillage séparé. */
@@ -64,6 +66,8 @@ const challengeGames = ['lucky-wheel', 'truth-or-dare']
 const personalGames = ['never-have-i-ever', 'most-likely', 'best-friends-quiz']
 /** Jeux où le joueur désigné ne répond pas. */
 const presenterGames = ['photo-mystery', 'word-guess']
+/** Jeux à phases : la vue du jeu porte ses propres commandes, sans verrouillage ni progression génériques. */
+const phaseGames = ['impostor']
 
 const roundStatusLabels: Record<string, Message> = {
   ready: 'En préparation',
@@ -99,6 +103,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
     .filter(Boolean).join(' · ')
   const endsAt = round?.status === 'active' ? readText(round.round_data, 'ends_at') : null
   const isChallenge = challengeGames.includes(gameId)
+  const isPhaseGame = phaseGames.includes(gameId)
   const isChallengePlayed = readText(round?.round_data, 'text') !== null || Boolean(readField(round?.round_data, 'passed'))
   const GameView = gameViews[gameId]
   const guide = getGameGuide(room, snapshot)
@@ -185,7 +190,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
             <PassAnswer round={round} currentMember={currentMember} isAction={isAction} onAction={onAction} />
           )}
 
-          {round && !isChallenge && (round.status === 'active' || round.status === 'locked') && (
+          {round && !isChallenge && !isPhaseGame && (round.status === 'active' || round.status === 'locked') && (
             <RoundProgress
               passedIds={readList(round.round_data, 'passed_by')}
               members={presenterGames.includes(gameId) ? room.members.filter((member) => member.id !== round.current_player_id) : room.members}
@@ -198,7 +203,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
           {round?.status === 'revealed' && <RoundResults key={round.id} roomId={roomId} round={round} gameId={gameId} currentPlayer={currentPlayer} members={room.members} />}
 
           <div className="round-actions">
-            {round?.status === 'active' && !isChallenge && (isHost || (isCurrentPlayer && gameId === 'photo-mystery')) && (
+            {round?.status === 'active' && !isChallenge && !isPhaseGame && (isHost || (isCurrentPlayer && gameId === 'photo-mystery')) && (
               <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => lockRound(round.id))}>{t('Verrouiller')}</button>
             )}
             {isHost && (

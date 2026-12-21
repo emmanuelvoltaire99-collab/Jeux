@@ -144,6 +144,7 @@ export const gameLimits: Record<string, { maxRounds: number, rotates: boolean }>
   'music-quiz': { maxRounds: 30, rotates: false },
   'most-likely': { maxRounds: 30, rotates: false },
   'truth-or-dare': { maxRounds: 60, rotates: true },
+  impostor: { maxRounds: 30, rotates: false },
 }
 
 const roundSteps = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30]
