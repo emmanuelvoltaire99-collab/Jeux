@@ -481,3 +481,33 @@ button.program-pick { min-height:50px; cursor:pointer; }
 .setting-check { display:flex; align-items:center; gap:9px; color:var(--ink); font-size:14px; font-weight:600; }
 .setting-check input { width:18px; height:18px; accent-color:var(--accent); }
 @media (prefers-reduced-motion:reduce) { .impostor-clues li { animation:none; } }
+
+/* Le Killer */
+.killer { display:grid; gap:14px; }
+.killer-count { display:flex; align-items:center; gap:8px; margin:0; color:var(--ink); font-size:16px; font-weight:700; }
+.killer-count svg { color:var(--accent); }
+.killer-card { display:grid; justify-items:center; gap:6px; padding:22px 18px 18px; border-radius:20px; color:#f8f6f2; background:linear-gradient(150deg, #292238, #4a3d61); text-align:center; }
+.killer-card > span { color:rgba(248,246,242,.78); font-size:14px; }
+.killer-card strong { margin-bottom:6px; font:500 32px/1.15 Georgia,serif; overflow-wrap:anywhere; }
+.killer-card p { max-width:34ch; margin:0; font-size:17px; line-height:1.45; }
+.killer-card .leave-button { margin-top:8px; border-color:rgba(184,169,206,.45); color:#f8f6f2; background:rgba(184,169,206,.14); }
+.killer-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.killer-alert, .killer-pending, .killer-reviews li { display:grid; gap:8px; padding:14px 16px; border:1px solid var(--rose); border-radius:16px; color:var(--ink); background:var(--tint); }
+.killer-alert em, .killer-reviews em, .killer-log em { color:var(--secondary); font-size:14px; }
+.killer-pending { justify-items:start; }
+.killer-reviews { display:grid; gap:8px; }
+.killer-reviews h4 { display:flex; align-items:center; gap:6px; margin:0; color:var(--ink); font-size:15px; }
+.killer-reviews ul, .killer-log { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.killer-log li { display:grid; gap:2px; padding:9px 12px; border:1px solid var(--border); border-radius:12px; color:var(--ink); background:var(--surface); font-size:14px; }
+.killer > .confirm-abandon, .killer > .leave-button { justify-self:start; }
+.killer-drawer, .killer-recap { margin-bottom:18px; border:1px solid var(--border); border-radius:18px; background:var(--cream); }
+.killer-drawer summary { padding:15px 18px; color:var(--ink); font-size:15px; font-weight:700; cursor:pointer; }
+.killer-drawer[open] summary { border-bottom:1px solid var(--border); }
+.killer-drawer .killer { padding:16px 18px 18px; }
+.killer-recap { display:grid; gap:12px; padding:16px 18px 18px; }
+.killer-recap h3 { margin:0; color:var(--ink); }
+.killer-recap > .leave-button { justify-self:start; }
+.killer-results { display:grid; gap:10px; }
+.killer-winner { display:flex; align-items:center; gap:8px; margin:0; color:var(--ink); font-size:18px; font-weight:700; }
+.killer-winner svg { color:var(--accent); }
+.program-list .killer-results { margin-top:10px; }

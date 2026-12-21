@@ -1,4 +1,6 @@
 import { t, type Language, type Message } from '../i18n'
+import type { GameSessionGameRow } from '../services/supabase/database.types'
+import { readText } from '../components/games/gameProps'
 
 export type Option = { id: string, label: Message }
 
@@ -145,6 +147,7 @@ export const gameLimits: Record<string, { maxRounds: number, rotates: boolean }>
   'most-likely': { maxRounds: 30, rotates: false },
   'truth-or-dare': { maxRounds: 60, rotates: true },
   impostor: { maxRounds: 30, rotates: false },
+  killer: { maxRounds: 1, rotates: false },
 }
 
 const roundSteps = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30]
@@ -159,4 +162,14 @@ export function getRoundChoices(gameId: string, memberCount: number): { value: n
     if (memberCount * 2 <= limits.maxRounds) choices.set(memberCount * 2, t('{count} · deux tours de table', { count: memberCount * 2 }))
   }
   return [...choices].sort(([a], [b]) => a - b).map(([value, label]) => ({ value, label }))
+}
+
+/** Killer de soirée : il tourne en arrière-plan pendant les autres jeux. */
+export function isBackgroundGame(game: GameSessionGameRow): boolean {
+  return game.game_id === 'killer' && readText(game.settings, 'mode') === 'evening'
+}
+
+/** Le jeu au premier plan : un seul à la fois, hors Killer de soirée. */
+export function getForegroundGame(games: GameSessionGameRow[]): GameSessionGameRow | null {
+  return games.find((game) => game.status === 'active' && !isBackgroundGame(game)) ?? null
 }

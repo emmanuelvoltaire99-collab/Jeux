@@ -113,6 +113,32 @@ imposteurs : 1 jusqu’à 5 joueurs, 2 jusqu’à 9, 3 au-delà. Déroulé dans
   désigné peut voler la victoire en devinant le mot (`guess_impostor_word`).
   L’hôte fait avancer la manche si quelqu’un manque (`advance_impostor`).
 
+## Le Killer
+
+Jeu continu, de 3 à 30 joueurs, sans manches. Au lancement, le serveur forme une
+chaîne secrète : chaque joueur reçoit une cible et une mission (bibliothèque
+`game_content`, type `mission`, selon la langue, le mode et le niveau de la
+salle). Deux durées, dans `settings.mode` : `game` (le jeu en cours) ou
+`evening` (en arrière-plan, pendant les autres jeux ; un seul Killer à la fois).
+
+- Cibles et missions sont dans `killer_assignments`, les demandes dans
+  `killer_claims` : aucune lecture directe, aucune diffusion en temps réel.
+  Chacun lit sa carte avec `get_my_killer_card`.
+- L’état public est dans `game_session_games.state` : joueurs, nombre en jeu,
+  sortis (sans le nom de leur tueur), contestations, gagnant. Son champ
+  `version` change à chaque événement : les clients relisent alors leur carte.
+- Le tueur déclare sa mission accomplie (`claim_killer_kill`) ; la cible
+  confirme ou conteste (`answer_killer_claim`). L’hôte tranche les
+  contestations et les demandes restées 5 minutes sans réponse
+  (`get_killer_admin`, `resolve_killer_claim`) sans voir les autres missions.
+- Une élimination donne au tueur la cible et la mission de sa victime. Un joueur
+  peut changer de mission (`change_killer_mission`, 0 à 3 fois) ou quitter
+  (`quit_killer`) sans pénalité ; un joueur parti de la salle sort aussi du jeu.
+- Le dernier joueur en jeu gagne ; l’hôte peut arrêter la partie
+  (`stop_killer`). Le récit (`get_killer_results`) s’ouvre à la fin.
+- Missions sans contact physique ni information intime ; en salle « uniquement
+  en ligne », elles se jouent dans la discussion.
+
 ## Discussion et reprise de l’animation
 
 - `room_messages` : discussion de la salle, en temps réel, lisible par les seuls
@@ -140,7 +166,8 @@ Le site existe en français et en anglais (`src/i18n`) :
 
 ## Jeux
 
-Les huit jeux sont jouables, de 1 à 5 manches, sans score ni classement. L’hôte
+Les dix jeux sont jouables, sans score ni classement ; chaque jeu a son nombre
+maximal de manches (`game_catalog.max_rounds`), le Killer n’en a pas. L’hôte
 choisit chaque jeu et ses réglages. Les joueurs peuvent ajouter leurs propres
 questions et défis, sauf pour les jeux à secret. « Devine la chanson » fait
 deviner des titres camerounais, africains et internationaux par indices, sans

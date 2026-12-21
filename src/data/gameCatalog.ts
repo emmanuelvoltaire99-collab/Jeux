@@ -8,6 +8,7 @@ import musicQuizImage from '../assets/games/devine-chanson.webp'
 import mostLikelyImage from '../assets/games/plus-susceptible.webp'
 import truthOrDareImage from '../assets/games/action-verite.webp'
 import impostorImage from '../assets/games/imposteur.webp'
+import killerImage from '../assets/games/killer.webp'
 import type { Message } from '../i18n'
 
 export type GameDefinition = {
@@ -251,6 +252,31 @@ export const gameCatalog: GameDefinition[] = [
       'La révélation montre le mot, les imposteurs et les votes.',
     ],
     mechanics: ['secret-roles', 'turn-order', 'secret-vote', 'last-chance'],
+    players: '3 à 30 joueurs',
+  },
+  {
+    id: 'killer',
+    title: 'Le Killer',
+    category: 'Mission secrète',
+    image: killerImage,
+    tagline: 'Une cible, une mission, et personne ne doit se douter de rien.',
+    description: 'Chacun reçoit en secret une cible et une mission amusante. Remplis la tienne sans te faire repérer, et méfie-toi de tout le monde.',
+    objective: 'Être le dernier joueur encore en jeu.',
+    rules: [
+      'Chaque joueur reçoit en secret une cible et une mission.',
+      'Accomplir sa mission élimine sa cible, si elle le confirme.',
+      'Une cible peut contester : l’hôte tranche.',
+      'Le gagnant d’une élimination reprend la cible et la mission de sa victime.',
+      'Les missions se font sans contact physique ; on peut quitter sans pénalité.',
+    ],
+    howToPlay: [
+      'Regarde ta mission en cachant ton écran.',
+      'Accomplis-la discrètement auprès de ta cible.',
+      'Appuie sur « Mission accomplie ! » : ta cible confirme ou conteste.',
+      'Continue avec ta nouvelle cible.',
+      'Le dernier joueur en jeu gagne. Le Killer peut durer toute la soirée.',
+    ],
+    mechanics: ['secret-roles', 'missions', 'confirmation', 'continuous'],
     players: '3 à 30 joueurs',
   },
 ]

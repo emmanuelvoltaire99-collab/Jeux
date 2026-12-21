@@ -14,7 +14,7 @@ import {
 } from '../services/supabase/games'
 import { deletePhotos } from '../services/supabase/photos'
 import { gameCatalog } from '../data/gameCatalog'
-import { adultLevels, contentLevels, getLabel } from '../data/gameOptions'
+import { adultLevels, contentLevels, getForegroundGame, getLabel, isBackgroundGame } from '../data/gameOptions'
 import { getGameGuide } from '../guide'
 import { GuideBanner } from './GuideBanner'
 import { Avatar } from './Avatar'
@@ -35,6 +35,7 @@ import { MusicQuizGame } from './games/MusicQuizGame'
 import { MostLikelyGame } from './games/MostLikelyGame'
 import { TruthOrDareGame } from './games/TruthOrDareGame'
 import { ImpostorGame } from './games/ImpostorGame'
+import { KillerPanel, KillerResults } from './games/KillerPanel'
 import { t, type Message } from '../i18n'
 
 export type GameRoomProps = {
@@ -69,6 +70,9 @@ const presenterGames = ['photo-mystery', 'word-guess']
 /** Jeux à phases : la vue du jeu porte ses propres commandes, sans verrouillage ni progression génériques. */
 const phaseGames = ['impostor']
 
+/** Dernier récit du Killer fermé par ce joueur, pour ne pas le rouvrir au rechargement. */
+const recapKey = 'pyjama-killer-recap'
+
 const roundStatusLabels: Record<string, Message> = {
   ready: 'En préparation',
   active: 'En cours',
@@ -81,9 +85,21 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
   const roomId = room.room.id
   const isHost = room.room.host_id === room.currentUserId
   const isFinished = snapshot.session.status === 'finished'
-  const activeGame = snapshot.games.find((game) => game.status === 'active') ?? null
+  const activeGame = getForegroundGame(snapshot.games)
   const pendingGames = snapshot.games.filter((game) => game.status === 'pending')
   const [isConfirmingAbandon, setIsConfirmingAbandon] = useState(false)
+  // Killer : au premier plan (mode partie) ou en arrière-plan (mode soirée).
+  const backgroundKiller = snapshot.games.find((game) => game.status === 'active' && isBackgroundGame(game)) ?? null
+  const isKiller = activeGame?.game_id === 'killer'
+  // Récit du dernier Killer terminé, jusqu'à ce que le joueur le ferme.
+  const lastKiller = snapshot.games
+    .filter((game) => game.game_id === 'killer' && game.started_at && ['completed', 'skipped', 'cancelled'].includes(game.status))
+    .sort((a, b) => (b.finished_at ?? '').localeCompare(a.finished_at ?? ''))[0] ?? null
+  const [closedResults, setClosedResults] = useState(() => sessionStorage.getItem(recapKey))
+  const closeResults = (id: string) => {
+    sessionStorage.setItem(recapKey, id)
+    setClosedResults(id)
+  }
   const gameId = activeGame?.game_id ?? ''
 
   // Les manches sont triées par numéro : la dernière est la manche courante.
@@ -144,6 +160,21 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
 
       {isFinished && <p className="role-note">{t('Merci d’avoir joué ! Quitte la salle pour en créer ou en rejoindre une autre.')}</p>}
 
+      {lastKiller && lastKiller.id !== closedResults && (
+        <section className="killer-recap" aria-label={t('Récit du Killer')}>
+          <h3>{t('Récit du Killer')}</h3>
+          <KillerResults game={lastKiller} members={room.members} />
+          {!isFinished && <button className="leave-button" type="button" onClick={() => closeResults(lastKiller.id)}>{t('Fermer')}</button>}
+        </section>
+      )}
+
+      {!isFinished && backgroundKiller && (
+        <details className="killer-drawer" open={!activeGame}>
+          <summary>{t('Killer de la soirée')}</summary>
+          <KillerPanel game={backgroundKiller} members={room.members} currentMember={currentMember} isHost={isHost} isOnline={room.room.play_mode === 'online'} isAction={isAction} onAction={onAction} />
+        </details>
+      )}
+
       {!isFinished && !activeGame && (
         <div className="game-selection">
           <ProgramPanel room={room} snapshot={snapshot} isAction={isAction} onAction={onAction} />
@@ -151,7 +182,13 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
         </div>
       )}
 
-      {!isFinished && activeGame && (
+      {!isFinished && activeGame && isKiller && (
+        <div className="game-view">
+          <KillerPanel game={activeGame} members={room.members} currentMember={currentMember} isHost={isHost} isOnline={room.room.play_mode === 'online'} isAction={isAction} onAction={onAction} />
+        </div>
+      )}
+
+      {!isFinished && activeGame && !isKiller && (
         <div className="game-view">
           {round ? (
             <div className="round-status">

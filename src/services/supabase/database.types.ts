@@ -51,6 +51,8 @@ export type GameSessionGameRow = {
   settings: Json
   /** Ordre dans le programme de la soirée. */
   position: number
+  /** État public d'un jeu sans manches (Killer) : jamais de secret. */
+  state: Json
   selected_by_member_id: string | null
   started_at: string | null
   finished_at: string | null
@@ -215,6 +217,46 @@ export interface Database {
       }
       claim_host: {
         Args: { p_room_id: string }
+        Returns: undefined
+      }
+      get_my_killer_card: {
+        Args: { p_session_game_id: string }
+        Returns: Json
+      }
+      claim_killer_kill: {
+        Args: { p_session_game_id: string }
+        Returns: undefined
+      }
+      cancel_killer_claim: {
+        Args: { p_session_game_id: string }
+        Returns: undefined
+      }
+      change_killer_mission: {
+        Args: { p_session_game_id: string }
+        Returns: undefined
+      }
+      quit_killer: {
+        Args: { p_session_game_id: string }
+        Returns: undefined
+      }
+      stop_killer: {
+        Args: { p_session_game_id: string }
+        Returns: undefined
+      }
+      get_killer_admin: {
+        Args: { p_session_game_id: string }
+        Returns: Json
+      }
+      get_killer_results: {
+        Args: { p_session_game_id: string }
+        Returns: Json
+      }
+      answer_killer_claim: {
+        Args: { p_claim_id: string, p_accept: boolean }
+        Returns: undefined
+      }
+      resolve_killer_claim: {
+        Args: { p_claim_id: string, p_accept: boolean }
         Returns: undefined
       }
       get_impostor_card: {

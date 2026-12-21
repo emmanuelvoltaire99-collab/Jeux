@@ -2,6 +2,7 @@ import { t, type Message } from './i18n'
 import { readField, readList, readText } from './components/games/gameProps'
 import type { GameSnapshot } from './services/supabase/games'
 import type { RoomSnapshot } from './services/supabase/rooms'
+import { getForegroundGame } from './data/gameOptions'
 
 /** Étapes de la partie, dans l'ordre : réunir, choisir, jouer, révéler. */
 export type GuideStep = 0 | 1 | 2 | 3
@@ -47,7 +48,7 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
   const isHost = room.room.host_id === room.currentUserId
   const host = getHostName(room)
   const me = room.members.find((member) => member.user_id === room.currentUserId)
-  const game = snapshot.games.find((item) => item.status === 'active')
+  const game = getForegroundGame(snapshot.games)
 
   const mine = (step: GuideStep, text: string): Guide => ({ step, isMyTurn: true, text })
   const waiting = (step: GuideStep, text: string): Guide => ({ step, isMyTurn: false, text })
@@ -62,6 +63,12 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
     return isHost
       ? mine(1, t('Ajoute ou rejoue un jeu, ou termine la session.'))
       : waiting(1, t('{host} prépare la suite de la soirée.', { host }))
+  }
+
+  if (game.game_id === 'killer') {
+    return isHost
+      ? mine(2, t('Joue ta mission, tranche les contestations et arrête le Killer quand tu veux.'))
+      : mine(2, t('Accomplis ta mission sans te faire repérer.'))
   }
 
   const rounds = snapshot.rounds.filter((item) => item.session_game_id === game.id)

@@ -9,6 +9,8 @@ type GameSetupProps = {
   game: GameSessionGameRow
   memberCount: number
   isAdult: boolean
+  /** Un jeu est déjà au premier plan : le Killer ne peut alors démarrer qu'en mode soirée. */
+  hasActiveGame?: boolean
   isAction: boolean
   onAction: RunAction
 }
@@ -55,7 +57,7 @@ function NumberSelect({ label, value, options, unit = '', onChange }: {
 }
 
 /** Réglages d'un jeu du programme, puis lancement. Monté avec `key={game.id}`. */
-export function GameSetup({ game: selected, memberCount, isAdult, isAction, onAction }: GameSetupProps) {
+export function GameSetup({ game: selected, memberCount, isAdult, hasActiveGame = false, isAction, onAction }: GameSetupProps) {
   const [roundCount, setRoundCount] = useState(selected.round_count)
   // Un jeu rejoué reprend les réglages de la partie précédente.
   const previous = selected.settings
@@ -74,6 +76,10 @@ export function GameSetup({ game: selected, memberCount, isAdult, isAction, onAc
   const [impostors, setImpostors] = useState(() => numberOr('impostors', 1))
   const [clueRounds, setClueRounds] = useState(() => numberOr('clue_rounds', 1))
   const [showCategory, setShowCategory] = useState(() => readField(previous, 'show_category') !== false)
+  const [killerMode, setKillerMode] = useState(() => readField(previous, 'mode') === 'evening' ? 'evening' : 'game')
+  const [missionChanges, setMissionChanges] = useState(() => numberOr('mission_changes', 1))
+  const isKiller = selected.game_id === 'killer'
+  const mode = hasActiveGame ? 'evening' : killerMode
   // Même règle que le serveur : 1 imposteur jusqu'à 5 joueurs, 2 jusqu'à 9, puis 3.
   const maxImpostors = memberCount < 6 ? 1 : memberCount < 10 ? 2 : 3
   const roundChoices = getRoundChoices(selected.game_id, memberCount)
@@ -82,18 +88,30 @@ export function GameSetup({ game: selected, memberCount, isAdult, isAction, onAc
     roundChoices.sort((a, b) => a.value - b.value)
   }
 
-  const hasLevels = isAdult || selected.game_id === 'never-have-i-ever'
+  const hasLevels = !isKiller && (isAdult || selected.game_id === 'never-have-i-ever')
   const isIncomplete = (selected.game_id === 'lucky-wheel' && categories.length === 0)
     || (selected.game_id === 'music-quiz' && sources.length === 0)
     || (hasLevels && levels.length === 0)
 
   // Le serveur ne retient que les réglages utiles au jeu choisi.
-  const settings = { categories, levels, sources, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements, impostors: Math.min(impostors, maxImpostors), clue_rounds: clueRounds, show_category: showCategory }
+  const settings = { categories, levels, sources, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements, impostors: Math.min(impostors, maxImpostors), clue_rounds: clueRounds, show_category: showCategory, mode, mission_changes: missionChanges }
 
   return (
     <>
         <div className="game-settings">
-          <NumberSelect label={t('Nombre de manches')} value={roundCount} options={roundChoices} onChange={setRoundCount} />
+          {!isKiller && <NumberSelect label={t('Nombre de manches')} value={roundCount} options={roundChoices} onChange={setRoundCount} />}
+          {isKiller && (
+            <>
+              <fieldset className="toggle-list">
+                <legend>{t('Durée du Killer')}</legend>
+                <label><input type="radio" name="killer-mode" checked={mode === 'game'} disabled={hasActiveGame} onChange={() => setKillerMode('game')} /> {t('Le temps d’un jeu')}</label>
+                <label><input type="radio" name="killer-mode" checked={mode === 'evening'} onChange={() => setKillerMode('evening')} /> {t('Toute la soirée, pendant les autres jeux')}</label>
+              </fieldset>
+              <NumberSelect label={t('Changements de mission')} value={missionChanges} options={[0, 1, 2, 3]} onChange={setMissionChanges} />
+              <p className="role-note">{t('Chacun reçoit en secret une cible et une mission. Missions sans contact physique ; on peut passer ou quitter sans pénalité.')}</p>
+              {memberCount < 3 && <p className="role-note">{t('Il faut au moins 3 joueurs pour le Killer.')}</p>}
+            </>
+          )}
           {selected.game_id === 'lucky-wheel' && (
             <>
               <NumberSelect label={t('Relances par joueur')} value={maxRespins} options={[0, 1, 2, 3]} onChange={setMaxRespins} />
@@ -124,7 +142,7 @@ export function GameSetup({ game: selected, memberCount, isAdult, isAction, onAc
             </>
           )}
           {selected.game_id === 'truth-or-dare' && <NumberSelect label={t('Remplacements par tour')} value={maxReplacements} options={[0, 1, 2, 3]} onChange={setMaxReplacements} />}
-          <button className="start-button" type="button" disabled={isAction || isIncomplete} onClick={() => onAction(() => startGame(selected.id, roundCount, settings))}>{t('Lancer ce jeu')}</button>
+          <button className="start-button" type="button" disabled={isAction || isIncomplete} onClick={() => onAction(() => startGame(selected.id, isKiller ? 1 : roundCount, settings))}>{t('Lancer ce jeu')}</button>
         </div>
     </>
   )

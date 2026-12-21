@@ -4,6 +4,9 @@ import type { RoomSnapshot } from '../services/supabase/rooms'
 import { addProgramGame, cancelGame, reorderProgram, replayGame, type GameSnapshot } from '../services/supabase/games'
 import type { GameSessionGameRow } from '../services/supabase/database.types'
 import { gameCatalog } from '../data/gameCatalog'
+import { getForegroundGame } from '../data/gameOptions'
+import { readText } from './games/gameProps'
+import { KillerResults } from './games/KillerPanel'
 import type { RunAction } from './games/gameProps'
 import { GameSetup } from './GameSetup'
 import { t, type Message } from '../i18n'
@@ -35,7 +38,11 @@ function GameName({ gameId }: { gameId: string }) {
 export function ProgramPanel({ room, snapshot, isAction, onAction }: ProgramPanelProps) {
   const isHost = room.room.host_id === room.currentUserId
   const sessionId = snapshot.session.id
-  const hasActiveGame = snapshot.games.some((game) => game.status === 'active')
+  const hasActiveGame = getForegroundGame(snapshot.games) !== null
+  const hasActiveKiller = snapshot.games.some((game) => game.status === 'active' && game.game_id === 'killer')
+  // Un Killer de soirée peut démarrer pendant un autre jeu.
+  const canStart = (game: GameSessionGameRow) => game.game_id === 'killer' ? !hasActiveKiller : !hasActiveGame
+  const [openRecap, setOpenRecap] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [isAdding, setIsAdding] = useState(false)
 
@@ -60,13 +67,13 @@ export function ProgramPanel({ room, snapshot, isAction, onAction }: ProgramPane
   return (
     <div className="program">
       <section className="program-section" aria-labelledby="program-next">
-        <h3 id="program-next">{isHost && !hasActiveGame ? t('Choisis le prochain jeu') : t('À suivre')}</h3>
+        <h3 id="program-next">{isHost && pending.some(canStart) ? t('Choisis le prochain jeu') : t('À suivre')}</h3>
         {pending.length === 0 && <p className="program-empty">{isHost ? t('Le programme est vide. Ajoute un jeu ou rejoues-en un.') : t('Aucun jeu prévu pour l’instant.')}</p>}
         <ol className="program-list">
           {pending.map((game, index) => (
             <li key={game.id} className={game.id === selectedId ? 'is-selected' : undefined}>
               <div className="program-item">
-                {isHost && !hasActiveGame
+                {isHost && canStart(game)
                   ? (
                     <button type="button" className="program-pick" aria-expanded={game.id === selectedId} onClick={() => setSelectedId(game.id === selectedId ? null : game.id)}>
                       <GameName gameId={game.game_id} />
@@ -83,7 +90,7 @@ export function ProgramPanel({ room, snapshot, isAction, onAction }: ProgramPane
                 )}
               </div>
               {selected?.id === game.id && (
-                <GameSetup key={game.id} game={game} memberCount={room.members.length} isAdult={room.room.is_adult} isAction={isAction} onAction={onAction} />
+                <GameSetup key={game.id} game={game} memberCount={room.members.length} isAdult={room.room.is_adult} hasActiveGame={hasActiveGame} isAction={isAction} onAction={onAction} />
               )}
             </li>
           ))}
@@ -120,14 +127,22 @@ export function ProgramPanel({ room, snapshot, isAction, onAction }: ProgramPane
                 <div className="program-item">
                   <span className="program-pick">
                     <GameName gameId={game.game_id} />
-                    <small>{t(historyLabels[game.status] ?? 'Terminé')} · {t('{count} manche(s) révélée(s)', { count: roundsPlayed(game) })}</small>
+                    <small>{t(historyLabels[game.status] ?? 'Terminé')} · {game.game_id === 'killer'
+                      ? readText(game.state, 'winner')
+                        ? t('Gagné par {name}', { name: room.members.find((member) => member.id === readText(game.state, 'winner'))?.nickname ?? t('Un ancien joueur') })
+                        : t('Sans gagnant')
+                      : t('{count} manche(s) révélée(s)', { count: roundsPlayed(game) })}</small>
                   </span>
+                  {game.game_id === 'killer' && (
+                    <button type="button" className="leave-button" aria-expanded={openRecap === game.id} onClick={() => setOpenRecap(openRecap === game.id ? null : game.id)}>{t('Récit')}</button>
+                  )}
                   {isHost && (
                     <button type="button" className="leave-button" disabled={isAction} onClick={() => onAction(() => replayGame(game.id))}>
                       <RotateCcw size={15} aria-hidden="true" /> {t('Rejouer')}
                     </button>
                   )}
                 </div>
+                {openRecap === game.id && <KillerResults game={game} members={room.members} />}
               </li>
             ))}
           </ul>
