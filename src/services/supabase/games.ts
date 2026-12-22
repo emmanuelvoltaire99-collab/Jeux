@@ -36,35 +36,40 @@ export async function getActiveSessionId(roomId: string): Promise<string | null>
   return data?.id ?? null
 }
 
+const roundColumns =
+  'id,session_game_id,round_number,status,current_player_id,content_id,round_data,started_at,locked_at,revealed_at,finished_at,created_at'
+
+/**
+ * État de la partie en deux allers-retours : séance, programme et manches ensemble (les manches sont
+ * filtrées par la séance via leur jeu), puis réponses et votes du jeu en cours.
+ */
 export async function loadGameSnapshot(sessionId: string): Promise<GameSnapshot> {
   await ensureAnonymousSession()
   const supabase = getSupabaseClient()
 
-  const [sessionResult, gamesResult] = await Promise.all([
+  const [sessionResult, gamesResult, roundsResult] = await Promise.all([
     supabase.from('game_sessions').select('*').eq('id', sessionId).single(),
     supabase.from('game_session_games').select('*').eq('session_id', sessionId).order('position').order('created_at').order('id'),
+    supabase
+      .from('game_rounds')
+      .select(`${roundColumns},game_session_games!inner(session_id)`)
+      .eq('game_session_games.session_id', sessionId)
+      .order('round_number'),
   ])
 
   if (sessionResult.error) throw sessionResult.error
   if (gamesResult.error) throw gamesResult.error
-
-  const gameIds = gamesResult.data.map((game) => game.id)
-  if (gameIds.length === 0) {
-    return { session: sessionResult.data, games: [], rounds: [], answers: [], votes: [] }
-  }
-
-  const roundsResult = await supabase
-    .from('game_rounds')
-    .select('id,session_game_id,round_number,status,current_player_id,content_id,round_data,started_at,locked_at,revealed_at,finished_at,created_at')
-    .in('session_game_id', gameIds)
-    .order('round_number')
   if (roundsResult.error) throw roundsResult.error
+
+  // Le jeu lié ne sert qu'au filtre : on le retire des lignes.
+  const rounds = (roundsResult.data as unknown as (PublicGameRoundRow & { game_session_games?: unknown })[])
+    .map(({ game_session_games: _filter, ...round }) => round)
 
   // Réponses et votes du jeu en cours seulement : l'historique se lit manche par manche (get_round_results).
   const activeIds = new Set(gamesResult.data.filter((game) => game.status === 'active').map((game) => game.id))
-  const roundIds = roundsResult.data.filter((round) => activeIds.has(round.session_game_id)).map((round) => round.id)
+  const roundIds = rounds.filter((round) => activeIds.has(round.session_game_id)).map((round) => round.id)
   if (roundIds.length === 0) {
-    return { session: sessionResult.data, games: gamesResult.data, rounds: roundsResult.data, answers: [], votes: [] }
+    return { session: sessionResult.data, games: gamesResult.data, rounds, answers: [], votes: [] }
   }
 
   const [answersResult, votesResult] = await Promise.all([
@@ -77,7 +82,7 @@ export async function loadGameSnapshot(sessionId: string): Promise<GameSnapshot>
   return {
     session: sessionResult.data,
     games: gamesResult.data,
-    rounds: roundsResult.data,
+    rounds,
     answers: answersResult.data,
     votes: votesResult.data,
   }
