@@ -219,24 +219,40 @@ function App() {
   }, [sessionId, refreshGame])
 
   useEffect(() => {
-    if (!sessionId) return
+    if (!sessionId || !activeRoomId) return
 
     let active = true
+    // Une seule relecture à la fois : un signal reçu pendant la lecture en déclenche une seule après.
+    let loading = false
+    let pending = false
     const refresh = () => {
-      void refreshGame(sessionId).catch((error: unknown) => {
-        if (active) setRoomError(getErrorMessage(error))
-      })
+      if (loading) {
+        pending = true
+        return
+      }
+      loading = true
+      void refreshGame(sessionId)
+        .catch((error: unknown) => {
+          if (active) setRoomError(getErrorMessage(error))
+        })
+        .finally(() => {
+          loading = false
+          if (active && pending) {
+            pending = false
+            scheduleRefresh()
+          }
+        })
     }
     // Regroupe les rafales : à 30 joueurs, les réponses arrivent presque ensemble.
     let timer: number | undefined
-    const scheduleRefresh = () => {
+    function scheduleRefresh() {
       timer ??= window.setTimeout(() => {
         timer = undefined
         refresh()
       }, 250)
     }
     refresh()
-    const unsubscribe = subscribeToGameRoom(sessionId, scheduleRefresh, setRoomError)
+    const unsubscribe = subscribeToGameRoom(activeRoomId, scheduleRefresh, setRoomError)
     const stopSync = keepInSync(refreshCurrentGame)
 
     return () => {
@@ -245,7 +261,7 @@ function App() {
       stopSync()
       unsubscribe()
     }
-  }, [sessionId, refreshGame, refreshCurrentGame])
+  }, [sessionId, activeRoomId, refreshGame, refreshCurrentGame])
 
   useEffect(() => {
     if (!activeRoomId) return

@@ -83,32 +83,56 @@ export async function loadGameSnapshot(sessionId: string): Promise<GameSnapshot>
   }
 }
 
+/**
+ * Signaux de la partie : la base envoie un message vide sur le canal privé de la salle à chaque
+ * changement (manche, réponse, vote, programme) ; on relit alors l'état par les accès habituels.
+ * Un seul message par changement, quel que soit le nombre de joueurs (voir la migration du lot 6).
+ */
 export function subscribeToGameRoom(
-  sessionId: string,
+  roomId: string,
   onChange: () => void,
   onError: (message: string) => void,
 ): () => void {
   const supabase = getSupabaseClient()
-  const channel: RealtimeChannel = supabase
-    .channel(`game-room:${sessionId}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'game_sessions', filter: `id=eq.${sessionId}` }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'game_session_games', filter: `session_id=eq.${sessionId}` }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'game_rounds' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'game_answers' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'game_votes' }, onChange)
-    // Postgres n'est écouté qu'après ce message, parfois bien après SUBSCRIBED :
-    // on recharge alors l'état pour rattraper les changements manqués.
-    .on('system', {}, (message: { extension?: string, status?: string }) => {
-      if (message.extension === 'postgres_changes' && message.status === 'ok') onChange()
+  let channel: RealtimeChannel | undefined
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let delay = 15_000
+  let stopped = false
+
+  const connect = () => {
+    // Le canal privé exige le jeton de la session : on le transmet avant de s'abonner.
+    void supabase.realtime.setAuth().then(() => {
+      if (stopped) return
+      const current = supabase
+        .channel(`pyjama-game:${roomId}`, { config: { private: true } })
+        .on('broadcast', { event: 'change' }, onChange)
+      channel = current
+      current.subscribe((status) => {
+        // Abonnement établi (ou rétabli) : on rattrape ce qui a pu changer entre-temps.
+        if (status === 'SUBSCRIBED') {
+          delay = 15_000
+          onChange()
+        }
+        if (status === 'TIMED_OUT') onError('Connexion instable : la partie se met à jour un peu moins vite.')
+        // Accès refusé (joueur sorti de la salle, jeton périmé) : un canal qui réessaie sans fin
+        // ralentit les autres canaux de la connexion. On le ferme et on retente plus tard ;
+        // la relecture régulière (keepInSync) garde l'écran à jour entre-temps.
+        if (status === 'CHANNEL_ERROR' && channel === current) {
+          onError('Connexion instable : la partie se met à jour un peu moins vite.')
+          channel = undefined
+          void supabase.removeChannel(current)
+          if (!stopped) retry = setTimeout(connect, delay)
+          delay = Math.min(delay * 2, 120_000)
+        }
+      })
     })
-    .subscribe((status) => {
-      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        onError('Connexion instable : la partie se met à jour un peu moins vite.')
-      }
-    })
+  }
+  connect()
 
   return () => {
-    void supabase.removeChannel(channel)
+    stopped = true
+    clearTimeout(retry)
+    if (channel) void supabase.removeChannel(channel)
   }
 }
 
