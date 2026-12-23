@@ -459,7 +459,7 @@ button.program-pick { min-height:50px; cursor:pointer; }
   .program-tools .icon-button { width:40px; height:40px; }
 }
 
-/* Imposter */
+/* Imposteur */
 .impostor { display:grid; gap:14px; }
 .impostor-card { display:grid; justify-items:center; gap:8px; padding:24px 18px 18px; border-radius:20px; color:#f8f6f2; background:linear-gradient(150deg, #292238, #4a3d61); text-align:center; }
 .impostor-card > span { color:rgba(248,246,242,.78); font-size:15px; }

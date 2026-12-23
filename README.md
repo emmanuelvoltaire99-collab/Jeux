@@ -97,7 +97,7 @@ sans pénalité : `pass_challenge` pour un tour, `pass_answer` pour une réponse
 - Le nombre de manches dépend du jeu (30 au plus, 60 pour La Roue et Action ou
   Vérité, soit deux tours de table à 30 joueurs).
 
-## Imposter
+## Imposteur
 
 Jeu à phases, de 3 à 30 joueurs. À chaque manche, le serveur tire un mot dans la
 bibliothèque de « Devine le mot » (langue et niveau de la salle) et un à trois

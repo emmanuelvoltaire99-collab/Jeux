@@ -60,7 +60,14 @@ export function t(message: Message, params: Params = {}): string {
   return text.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(params[name] ?? placeholder))
 }
 
+/** Messages du serveur écrits avant un renommage : on affiche le nouveau nom. */
+const renamed: Record<string, Message> = {
+  'Il faut au moins 3 joueurs pour Imposter.': 'Il faut au moins 3 joueurs pour Imposteur.',
+  'Cette action est réservée à Imposter.': 'Cette action est réservée à Imposteur.',
+}
+
 /** Pour un texte venu du serveur : traduit s'il est connu, sinon rendu tel quel. */
 export function translate(text: string): string {
-  return text in en ? t(text as Message) : text
+  const message = renamed[text] ?? text
+  return message in en ? t(message as Message) : message
 }

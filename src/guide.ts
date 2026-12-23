@@ -176,7 +176,7 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
   return waiting(2, t('C’est noté ! On attend encore {names}.', { names: waitingFor(missing.map((member) => member.nickname)) }))
 }
 
-/** Imposter : la phase dit qui doit agir. */
+/** Imposteur : la phase dit qui doit agir. */
 function getImpostorGuide(
   room: RoomSnapshot,
   data: GameSnapshot['rounds'][number]['round_data'],

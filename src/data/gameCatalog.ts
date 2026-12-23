@@ -233,7 +233,7 @@ export const gameCatalog: GameDefinition[] = [
   },
   {
     id: 'impostor',
-    title: 'Imposter',
+    title: 'Imposteur',
     category: 'Bluff',
     image: impostorImage,
     tagline: 'Tout le monde a le mot… sauf l’imposteur.',

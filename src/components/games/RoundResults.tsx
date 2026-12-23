@@ -56,7 +56,7 @@ export function RoundResults(props: RoundResultsProps) {
   return <SecretResults {...props} />
 }
 
-/** Issue d'une manche d'Imposter : qui gagne, pourquoi, et qui étaient les imposteurs. */
+/** Issue d'une manche d'Imposteur : qui gagne, pourquoi, et qui étaient les imposteurs. */
 function ImpostorOutcome({ round, secret, members }: { round: PublicGameRoundRow, secret: RoundResultsData['round']['secret_data'], members: RoomMemberRow[] }) {
   const nameOf = (id: string | null) => members.find((member) => member.id === id)?.nickname ?? t('Un ancien joueur')
   const accused = nameOf(readText(round.round_data, 'accused'))

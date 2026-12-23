@@ -143,7 +143,7 @@ export function GameSetup({ game: selected, memberCount, isAdult, hasActiveGame 
               <NumberSelect label={t('Imposteurs')} value={Math.min(impostors, maxImpostors)} options={[1, 2, 3].filter((count) => count <= maxImpostors)} onChange={setImpostors} />
               <NumberSelect label={t('Tours d’indices')} value={clueRounds} options={[1, 2, 3]} onChange={setClueRounds} />
               <label className="setting-check"><input type="checkbox" checked={showCategory} onChange={(event) => setShowCategory(event.target.checked)} /> {t('Montrer la catégorie du mot à tous, imposteurs compris')}</label>
-              {memberCount < 3 && <p className="role-note">{t('Il faut au moins 3 joueurs pour Imposter.')}</p>}
+              {memberCount < 3 && <p className="role-note">{t('Il faut au moins 3 joueurs pour Imposteur.')}</p>}
             </>
           )}
           {selected.game_id === 'werewolf' && (
