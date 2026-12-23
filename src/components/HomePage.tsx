@@ -118,6 +118,7 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
                 <div className="public-room-info">
                   <h3>{room.name}</h3>
                   <p>{t('Avec {host} · {count}/{max} joueurs', { host: room.host_nickname, count: room.member_count, max: room.max_players })}</p>
+                  {room.status !== 'waiting' && <p className="public-room-running">{t('Partie en cours : tu joueras dès la manche suivante.')}</p>}
                   <RoomBadges room={room} />
                 </div>
                 <button

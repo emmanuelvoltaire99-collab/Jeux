@@ -185,6 +185,7 @@ export interface Database {
           play_mode: 'in_person' | 'online'
           is_adult: boolean
           language: 'fr' | 'en'
+          status: RoomRow['status']
         }[]
       }
       add_program_game: {
@@ -210,6 +211,10 @@ export interface Database {
       delete_room_message: {
         Args: { p_message_id: string }
         Returns: undefined
+      }
+      get_room_join_code: {
+        Args: { p_room_id: string }
+        Returns: string | null
       }
       touch_presence: {
         Args: { p_room_id: string }

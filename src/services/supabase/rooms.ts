@@ -29,6 +29,8 @@ export interface PublicRoom {
   play_mode: RoomRow['play_mode']
   is_adult: boolean
   language: RoomRow['language']
+  /** waiting : salle d'attente ; sinon la partie est lancée et l'arrivant joue à la manche suivante. */
+  status: RoomRow['status']
 }
 
 /** Vrai si la salle attend une confirmation de majorité (voir join_room_internal). */
@@ -134,6 +136,14 @@ export async function listPublicRooms(): Promise<PublicRoom[]> {
   await ensureAnonymousSession()
   const supabase = getSupabaseClient()
   const { data, error } = await supabase.rpc('list_public_rooms')
+  if (error) throw error
+  return data
+}
+
+/** Code d'invitation de la salle, lisible par ses membres (hôte et participants). */
+export async function getRoomJoinCode(roomId: string): Promise<string | null> {
+  await ensureAnonymousSession()
+  const { data, error } = await getSupabaseClient().rpc('get_room_join_code', { p_room_id: roomId })
   if (error) throw error
   return data
 }

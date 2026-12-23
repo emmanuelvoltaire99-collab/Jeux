@@ -92,6 +92,11 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
       : waiting(3, t('Les réponses sont verrouillées. {host} va les révéler.', { host }))
   }
 
+  // Arrivés pendant cette manche : ils regardent, et la partie ne les attend pas.
+  const roundStart = Date.parse(round.started_at ?? round.created_at)
+  const players = room.members.filter((member) => Date.parse(member.joined_at) <= roundStart)
+  if (me && !isHost && !players.includes(me)) return waiting(2, t('Tu as rejoint la salle pendant cette manche : regarde, tu joueras dès la prochaine.'))
+
   if (game.game_id === 'impostor') return getImpostorGuide(room, round.round_data, isHost, me?.id, mine, waiting)
 
   if (game.game_id === 'werewolf') {
@@ -122,7 +127,7 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
     if (isPresenter) return waiting(2, t('Les autres cherchent ton mensonge.'))
     const voted = readList(round.round_data, 'voted')
     if (me && !voted.includes(me.id)) return mine(2, t('Trouve le mensonge de {name}.', { name }))
-    const missing = room.members.filter((member) => member.id !== presenter?.id && !voted.includes(member.id))
+    const missing = players.filter((member) => member.id !== presenter?.id && !voted.includes(member.id))
     return waiting(2, t('C’est noté ! On attend encore {names}.', { names: waitingFor(missing.map((member) => member.nickname)) }))
   }
 
@@ -151,7 +156,7 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
 
   const hasPresenter = game.game_id === 'photo-mystery' || game.game_id === 'word-guess'
   const answered = readList(round.round_data, 'answered')
-  const missing = room.members.filter((member) => !answered.includes(member.id) && !(hasPresenter && member.id === player?.id))
+  const missing = players.filter((member) => !answered.includes(member.id) && !(hasPresenter && member.id === player?.id))
 
   if (missing.length === 0) {
     if (isHost || (isPlayer && hasPresenter)) return mine(3, t('Tout le monde a répondu : verrouille les réponses.'))

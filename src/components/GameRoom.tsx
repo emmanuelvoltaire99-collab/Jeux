@@ -19,6 +19,7 @@ import { getGameGuide } from '../guide'
 import { GuideBanner } from './GuideBanner'
 import { Avatar } from './Avatar'
 import { RoomBadges } from './RoomBadges'
+import { InviteCode } from './InviteCode'
 import { CustomContent } from './CustomContent'
 import { ProgramPanel } from './ProgramPanel'
 import { readField, readList, readText, type GameProps, type RunAction } from './games/gameProps'
@@ -49,6 +50,9 @@ export type GameRoomProps = {
   onRefresh: () => void
   onLeave: () => void
   onShowRules: (gameId: string) => void
+  joinCode: string | null
+  onCopyCode: () => void
+  onCopyLink: () => void
 }
 
 const gameViews: Record<string, ComponentType<GameProps>> = {
@@ -85,7 +89,7 @@ const roundStatusLabels: Record<string, Message> = {
   skipped: 'Passée',
 }
 
-export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh, onLeave, onShowRules }: GameRoomProps) {
+export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh, onLeave, onShowRules, joinCode, onCopyCode, onCopyLink }: GameRoomProps) {
   const roomId = room.room.id
   const isHost = room.room.host_id === room.currentUserId
   const isFinished = snapshot.session.status === 'finished'
@@ -113,6 +117,11 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
   const hasRoundsLeft = activeGame !== null && rounds.length < activeGame.round_count
 
   const currentMember = room.members.find((member) => member.user_id === room.currentUserId) ?? null
+  // Arrivés pendant la manche en cours : ils regardent et jouent dès la suivante (voir joined_after_round_internal).
+  const roundStart = round && !isRoundOver ? Date.parse(round.started_at ?? round.created_at) : null
+  const isNewcomer = (member: { joined_at: string }) => roundStart !== null && Date.parse(member.joined_at) > roundStart
+  const roundMembers = room.members.filter((member) => !isNewcomer(member))
+  const isLate = currentMember !== null && isNewcomer(currentMember)
   const currentPlayer = room.members.find((member) => member.id === round?.current_player_id) ?? null
   const isCurrentPlayer = currentPlayer !== null && currentPlayer.id === currentMember?.id
   const prompt = readText(round?.round_data, 'prompt')
@@ -160,6 +169,8 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
 
       {guide && <GuideBanner guide={guide} />}
 
+      {!isFinished && <InviteCode joinCode={joinCode} onCopyCode={onCopyCode} onCopyLink={onCopyLink} isRunning />}
+
       {error && <p className="room-message" role="alert">{error}</p>}
 
       {isFinished && <p className="role-note">{t('Merci d’avoir joué ! Quitte la salle pour en créer ou en rejoindre une autre.')}</p>}
@@ -206,12 +217,16 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
 
           {round && prompt && <h3 className="round-prompt">{prompt}</h3>}
 
-          {round && !isRoundOver && GameView && (
+          {round && !isRoundOver && isLate && (
+            <p className="role-note late-note" role="status">{t('Tu regardes cette manche.')}</p>
+          )}
+
+          {round && !isRoundOver && !isLate && GameView && (
             <GameView
               key={round.id}
               roomId={roomId}
               round={round}
-              members={room.members}
+              members={roundMembers}
               currentMember={currentMember}
               currentPlayer={currentPlayer}
               isCurrentPlayer={isCurrentPlayer}
@@ -227,14 +242,14 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
             />
           )}
 
-          {round && personalGames.includes(gameId) && !isRoundOver && (
+          {round && personalGames.includes(gameId) && !isRoundOver && !isLate && (
             <PassAnswer round={round} currentMember={currentMember} isAction={isAction} onAction={onAction} />
           )}
 
           {round && !isChallenge && !isPhaseGame && (round.status === 'active' || round.status === 'locked') && (
             <RoundProgress
               passedIds={readList(round.round_data, 'passed_by')}
-              members={presenterGames.includes(gameId) ? room.members.filter((member) => member.id !== round.current_player_id) : room.members}
+              members={presenterGames.includes(gameId) ? roundMembers.filter((member) => member.id !== round.current_player_id) : roundMembers}
               answeredIds={readList(round.round_data, 'answered')}
             />
           )}
@@ -279,7 +294,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
       )}
 
       <div className="game-room-participants" aria-label={t('Participants présents')}>
-        {room.members.map((member, index) => <span key={member.id}><Avatar nickname={member.nickname} index={index} />{member.nickname}{member.user_id === room.room.host_id ? ` · ${t('Hôte')}` : ''}</span>)}
+        {room.members.map((member, index) => <span key={member.id}><Avatar nickname={member.nickname} index={index} />{member.nickname}{member.user_id === room.room.host_id ? ` · ${t('Hôte')}` : ''}{isNewcomer(member) ? ` · ${t('prochaine manche')}` : ''}</span>)}
       </div>
     </section>
   )

@@ -551,3 +551,10 @@ button.two-truths-statement:hover:not(:disabled) { border-color:var(--accent); }
 .killer-winner { display:flex; align-items:center; gap:8px; margin:0; color:var(--ink); font-size:18px; font-weight:700; }
 .killer-winner svg { color:var(--accent); }
 .program-list .killer-results { margin-top:10px; }
+
+/* Rejoindre une partie lancée */
+.room-code small { color:#d9d2e3; font-size:13px; }
+.game-room .room-code { margin:14px 0; padding:16px 20px; }
+.game-room .room-code strong { font-size:28px; }
+.public-room-running { color:var(--muted, #a7a2ad); font-size:13px; }
+.late-note { font-weight:600; }

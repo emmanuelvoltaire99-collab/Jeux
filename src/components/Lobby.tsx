@@ -1,10 +1,11 @@
-import { Check, Link2, Play } from 'lucide-react'
+import { Play } from 'lucide-react'
 import type { RoomSnapshot } from '../services/supabase/rooms'
 import { gameCatalog } from '../data/gameCatalog'
 import { getLobbyGuide } from '../guide'
 import { GuideBanner } from './GuideBanner'
 import { Avatar } from './Avatar'
 import { RoomBadges } from './RoomBadges'
+import { InviteCode } from './InviteCode'
 import { CustomContent } from './CustomContent'
 import { t } from '../i18n'
 
@@ -46,15 +47,7 @@ export function Lobby(props: LobbyProps) {
 
       <GuideBanner guide={getLobbyGuide(props.snapshot)} />
 
-      {props.joinCode && (
-        <div className="room-code">
-          <div><span>{t('Code d’invitation')}</span><strong>{props.joinCode}</strong></div>
-          <div className="room-code-actions">
-            <button className="copy-button" type="button" onClick={props.onCopyCode}><Check size={16} /> {t('Copier le code')}</button>
-            <button className="copy-button" type="button" onClick={props.onCopyLink}><Link2 size={16} /> {t('Copier le lien')}</button>
-          </div>
-        </div>
-      )}
+      <InviteCode joinCode={props.joinCode} onCopyCode={props.onCopyCode} onCopyLink={props.onCopyLink} />
 
       {isHost && (
         <label className="round-count-control">{t('Manches par défaut')}

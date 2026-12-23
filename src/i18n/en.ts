@@ -973,4 +973,11 @@ export const en = {
   'Attends le choix des loups.': 'Wait for the werewolves’ choice.',
   'Ta potion de vie n’est plus disponible.': 'Your life potion is no longer available.',
   'Ta potion de mort n’est plus disponible.': 'Your death potion is no longer available.',
+  'Tu as rejoint la salle pendant cette manche : regarde, tu joueras dès la prochaine.': 'You joined during this round: watch for now, you’ll play from the next one.',
+  'prochaine manche': 'next round',
+  'La partie est lancée : les nouveaux venus jouent dès la manche suivante.': 'The game has started: newcomers play from the next round.',
+  'Partie en cours : tu joueras dès la manche suivante.': 'Game in progress: you’ll play from the next round.',
+  'Tu as rejoint la salle pendant cette manche : tu joueras dès la prochaine.': 'You joined during this round: you’ll play from the next one.',
+  'Ce joueur vient d’arriver : il jouera dès la prochaine manche.': 'This player just arrived: they’ll play from the next round.',
+  'Tu regardes cette manche.': 'You’re watching this round.',
 } as const

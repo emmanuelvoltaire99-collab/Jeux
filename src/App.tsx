@@ -17,6 +17,7 @@ import {
   isAdultConfirmationError,
   joinPublicRoom,
   joinRoomByCode,
+  getRoomJoinCode,
   leaveRoom,
   listPublicRooms,
   refreshRoom,
@@ -288,6 +289,20 @@ function App() {
     }
   }, [activeRoomId])
 
+  // Code d'invitation pour tous les membres, y compris ceux entrés par la liste publique.
+  useEffect(() => {
+    if (!activeRoomId || joinCode) return
+    let active = true
+    void getRoomJoinCode(activeRoomId).then((code) => {
+      if (!active || !code) return
+      setJoinCode(code)
+      saveRoom({ roomId: activeRoomId, joinCode: code })
+    }).catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [activeRoomId, joinCode])
+
   useEffect(() => {
     if (!modal) return
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -520,6 +535,9 @@ function App() {
             onRefresh={refreshCurrentGame}
             onShowRules={openRules}
             onLeave={() => void handleLeaveRoom()}
+            joinCode={joinCode}
+            onCopyCode={() => joinCode && void copyToClipboard(joinCode, t('Code copié dans le presse-papiers.'))}
+            onCopyLink={() => joinCode && void copyToClipboard(getInviteLink(joinCode), t('Lien d’invitation copié dans le presse-papiers.'))}
           />
         )}
 
