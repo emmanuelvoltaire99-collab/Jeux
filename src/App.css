@@ -532,6 +532,16 @@ button.two-truths-statement:hover:not(:disabled) { border-color:var(--accent); }
 .killer-card p { max-width:34ch; margin:0; font-size:17px; line-height:1.45; }
 .killer-card .leave-button { margin-top:8px; border-color:rgba(184,169,206,.45); color:#f8f6f2; background:rgba(184,169,206,.14); }
 .killer-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.killer-claim { display:grid; gap:12px; padding:14px 16px; border:1px solid var(--border); border-radius:16px; background:var(--surface); }
+.killer-claim fieldset { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; padding:0; border:0; }
+.killer-claim legend { width:100%; margin-bottom:6px; color:var(--ink); font-size:14px; font-weight:700; }
+.killer-claim label { display:grid; gap:6px; color:var(--ink); font-size:14px; font-weight:700; }
+.killer-claim textarea { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:12px; color:var(--ink); background:var(--cream); font:inherit; font-weight:400; resize:vertical; }
+.killer-story { display:inline-flex; flex-wrap:wrap; align-items:center; gap:5px; color:var(--secondary); font-size:14px; font-style:italic; overflow-wrap:anywhere; }
+.killer-story b { color:var(--ink); font-style:normal; }
+.impostor-spoken { display:grid; justify-items:start; gap:10px; padding:14px 16px; border:1px solid var(--rose); border-radius:16px; color:var(--ink); background:var(--tint); }
+.impostor-spoken p { display:flex; align-items:center; gap:8px; margin:0; font-size:16px; font-weight:700; }
+.impostor-hand-vote span { display:flex; align-items:center; gap:6px; font-weight:400; color:var(--secondary); }
 .killer-alert, .killer-pending, .killer-reviews li { display:grid; gap:8px; padding:14px 16px; border:1px solid var(--rose); border-radius:16px; color:var(--ink); background:var(--tint); }
 .killer-alert em, .killer-reviews em, .killer-log em { color:var(--secondary); font-size:14px; }
 .killer-pending { justify-items:start; }

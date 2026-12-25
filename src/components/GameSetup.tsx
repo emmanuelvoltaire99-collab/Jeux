@@ -9,6 +9,8 @@ type GameSetupProps = {
   game: GameSessionGameRow
   memberCount: number
   isAdult: boolean
+  /** Salle « uniquement en ligne » : les indices d'Imposteur s'écrivent par défaut. */
+  isOnline?: boolean
   /** Un jeu est déjà au premier plan : le Killer ne peut alors démarrer qu'en mode soirée. */
   hasActiveGame?: boolean
   isAction: boolean
@@ -57,7 +59,7 @@ function NumberSelect({ label, value, options, unit = '', onChange }: {
 }
 
 /** Réglages d'un jeu du programme, puis lancement. Monté avec `key={game.id}`. */
-export function GameSetup({ game: selected, memberCount, isAdult, hasActiveGame = false, isAction, onAction }: GameSetupProps) {
+export function GameSetup({ game: selected, memberCount, isAdult, isOnline = false, hasActiveGame = false, isAction, onAction }: GameSetupProps) {
   const [roundCount, setRoundCount] = useState(selected.round_count)
   // Un jeu rejoué reprend les réglages de la partie précédente.
   const previous = selected.settings
@@ -75,6 +77,10 @@ export function GameSetup({ game: selected, memberCount, isAdult, hasActiveGame 
   const [maxReplacements, setMaxReplacements] = useState(() => numberOr('max_replacements', 1))
   const [impostors, setImpostors] = useState(() => numberOr('impostors', 1))
   const [clueRounds, setClueRounds] = useState(() => numberOr('clue_rounds', 1))
+  const [clueMode, setClueMode] = useState(() => {
+    const value = readField(previous, 'clue_mode')
+    return value === 'spoken' || value === 'written' ? value : isOnline ? 'written' : 'spoken'
+  })
   const [showCategory, setShowCategory] = useState(() => readField(previous, 'show_category') !== false)
   const [killerMode, setKillerMode] = useState(() => readField(previous, 'mode') === 'evening' ? 'evening' : 'game')
   const [missionChanges, setMissionChanges] = useState(() => numberOr('mission_changes', 1))
@@ -99,7 +105,7 @@ export function GameSetup({ game: selected, memberCount, isAdult, hasActiveGame 
     || (hasLevels && levels.length === 0)
 
   // Le serveur ne retient que les réglages utiles au jeu choisi.
-  const settings = { categories, levels, sources, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements, impostors: Math.min(impostors, maxImpostors), clue_rounds: clueRounds, show_category: showCategory, mode, mission_changes: missionChanges, wolves: Math.min(wolves, maxWolves), seer: hasSeer, witch: hasWitch }
+  const settings = { categories, levels, sources, duration, max_passes: maxPasses, max_respins: maxRespins, max_replacements: maxReplacements, impostors: Math.min(impostors, maxImpostors), clue_rounds: clueRounds, clue_mode: clueMode, show_category: showCategory, mode, mission_changes: missionChanges, wolves: Math.min(wolves, maxWolves), seer: hasSeer, witch: hasWitch }
 
   return (
     <>
@@ -142,6 +148,12 @@ export function GameSetup({ game: selected, memberCount, isAdult, hasActiveGame 
             <>
               <NumberSelect label={t('Imposteurs')} value={Math.min(impostors, maxImpostors)} options={[1, 2, 3].filter((count) => count <= maxImpostors)} onChange={setImpostors} />
               <NumberSelect label={t('Tours d’indices')} value={clueRounds} options={[1, 2, 3]} onChange={setClueRounds} />
+              <label className="round-count-control">{t('Façon de donner les indices')}
+                <select value={clueMode} onChange={(event) => setClueMode(event.target.value === 'written' ? 'written' : 'spoken')}>
+                  <option value="spoken">{t('À voix haute (sur place)')}</option>
+                  <option value="written">{t('Par écrit')}</option>
+                </select>
+              </label>
               <label className="setting-check"><input type="checkbox" checked={showCategory} onChange={(event) => setShowCategory(event.target.checked)} /> {t('Montrer la catégorie du mot à tous, imposteurs compris')}</label>
               {memberCount < 3 && <p className="role-note">{t('Il faut au moins 3 joueurs pour Imposteur.')}</p>}
             </>

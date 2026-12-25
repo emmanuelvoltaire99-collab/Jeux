@@ -188,17 +188,18 @@ function getImpostorGuide(
   const nameOf = (id: string | null) => room.members.find((member) => member.id === id)?.nickname ?? t('Le joueur désigné')
   const order = readList(data, 'order')
   const present = order.filter((id) => room.members.some((member) => member.id === id))
+  const isSpoken = readText(data, 'clue_mode') === 'spoken'
   switch (readText(data, 'phase')) {
     case 'clues': {
       const turn = Number(readField(data, 'turn') ?? 0)
       const speaker = order[turn % Math.max(order.length, 1)] ?? null
       return speaker === myId
-        ? mine(2, t('Donne ton indice, sans dire le mot.'))
+        ? mine(2, isSpoken ? t('Dis ton indice à voix haute, puis touche « J’ai donné mon indice ».') : t('Donne ton indice, sans dire le mot.'))
         : waiting(2, t('C’est au tour de {name} de donner un indice.', { name: nameOf(speaker) }))
     }
     case 'discussion':
       return isHost
-        ? mine(2, t('Quand le débat est fini, ouvre le vote.'))
+        ? mine(2, isSpoken ? t('Quand le débat est fini, votez à main levée ou sur les écrans.') : t('Quand le débat est fini, ouvre le vote.'))
         : waiting(2, t('Débattez : qui semble ne pas connaître le mot ?'))
     case 'vote': {
       const voted = readList(data, 'voted')
@@ -210,7 +211,9 @@ function getImpostorGuide(
       const accused = readText(data, 'accused')
       return accused === myId
         ? mine(3, t('Démasqué ! Devine le mot pour voler la victoire.'))
-        : waiting(3, t('{name} tente de deviner le mot.', { name: nameOf(accused) }))
+        : isSpoken
+          ? mine(3, t('{name} dit le mot à voix haute : dites si c’est le bon.', { name: nameOf(accused) }))
+          : waiting(3, t('{name} tente de deviner le mot.', { name: nameOf(accused) }))
     }
     default:
       return waiting(2, t('La manche continue.'))

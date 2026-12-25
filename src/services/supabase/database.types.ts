@@ -229,7 +229,7 @@ export interface Database {
         Returns: Json
       }
       claim_killer_kill: {
-        Args: { p_session_game_id: string }
+        Args: { p_session_game_id: string, p_how?: string, p_channel?: 'in_person' | 'online' }
         Returns: undefined
       }
       cancel_killer_claim: {
@@ -322,6 +322,18 @@ export interface Database {
       }
       advance_impostor: {
         Args: { p_round_id: string }
+        Returns: undefined
+      }
+      mark_impostor_clue_spoken: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
+      designate_impostor_suspect: {
+        Args: { p_round_id: string, p_member_id: string }
+        Returns: undefined
+      }
+      judge_impostor_guess: {
+        Args: { p_round_id: string, p_found: boolean }
         Returns: undefined
       }
       leave_room: {

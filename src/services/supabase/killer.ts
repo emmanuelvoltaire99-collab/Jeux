@@ -1,6 +1,12 @@
 import { getSupabaseClient } from './client'
 
-export type KillerClaim = { id: string, status: 'pending' | 'disputed' }
+/** Où la mission a été réussie. */
+export type KillerChannel = 'in_person' | 'online'
+
+/** Comment la mission a été réussie, raconté par le tueur. */
+export type KillerStory = { how: string | null, channel: KillerChannel | null }
+
+export type KillerClaim = { id: string, status: 'pending' | 'disputed' } & KillerStory
 
 /** Carte de ce joueur. Sa cible et sa mission ne sont jamais lisibles par les autres. */
 export type KillerCard =
@@ -17,16 +23,16 @@ export type KillerReview = {
   victim_member_id: string
   mission: string
   created_at: string
-}
+} & KillerStory
 
 export type KillerResults = {
   winner: string | null
   ended: 'winner' | 'stopped' | null
-  kills: { killer_member_id: string, victim_member_id: string, mission: string, at: string }[]
+  kills: ({ killer_member_id: string, victim_member_id: string, mission: string, at: string } & KillerStory)[]
   survivors: { member_id: string, target_member_id: string | null, mission: string }[]
 }
 
-type GameFunction = 'get_my_killer_card' | 'claim_killer_kill' | 'cancel_killer_claim' | 'change_killer_mission'
+type GameFunction = 'get_my_killer_card' | 'cancel_killer_claim' | 'change_killer_mission'
   | 'quit_killer' | 'stop_killer' | 'get_killer_admin' | 'get_killer_results'
 
 async function callGame(name: GameFunction, gameId: string): Promise<unknown> {
@@ -43,7 +49,11 @@ async function callClaim(name: 'answer_killer_claim' | 'resolve_killer_claim', c
 export const getKillerCard = async (gameId: string) => await callGame('get_my_killer_card', gameId) as KillerCard
 export const getKillerReviews = async (gameId: string) => await callGame('get_killer_admin', gameId) as KillerReview[]
 export const getKillerResults = async (gameId: string) => await callGame('get_killer_results', gameId) as KillerResults
-export const claimKillerKill = (gameId: string) => callGame('claim_killer_kill', gameId)
+/** Réclame l'élimination de sa cible en racontant comment, et où, la mission a été réussie. */
+export async function claimKillerKill(gameId: string, how: string, channel: KillerChannel): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('claim_killer_kill', { p_session_game_id: gameId, p_how: how, p_channel: channel })
+  if (error) throw error
+}
 export const cancelKillerClaim = (gameId: string) => callGame('cancel_killer_claim', gameId)
 export const changeKillerMission = (gameId: string) => callGame('change_killer_mission', gameId)
 export const quitKiller = (gameId: string) => callGame('quit_killer', gameId)

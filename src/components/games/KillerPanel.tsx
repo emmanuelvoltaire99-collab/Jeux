@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, Crosshair, Eye, EyeOff, Gavel, LogOut, Shuffle, Trophy, X } from 'lucide-react'
+import { Check, Crosshair, Eye, EyeOff, Gavel, Globe, LogOut, MapPin, Shuffle, Trophy, X } from 'lucide-react'
 import type { GameSessionGameRow, RoomMemberRow } from '../../services/supabase/database.types'
 import {
   answerKillerClaim,
@@ -13,8 +13,10 @@ import {
   resolveKillerClaim,
   stopKiller,
   type KillerCard,
+  type KillerChannel,
   type KillerResults as Results,
   type KillerReview,
+  type KillerStory,
 } from '../../services/supabase/killer'
 import { readField, readNumber, readText, type RunAction } from './gameProps'
 import { t, type Message } from '../../i18n'
@@ -46,6 +48,57 @@ function readEliminated(game: GameSessionGameRow): Eliminated[] {
 
 function useNames(members: RoomMemberRow[]) {
   return (id: string | null | undefined) => members.find((member) => member.id === id)?.nickname ?? t('Un ancien joueur')
+}
+
+const channelLabels: Record<KillerChannel, Message> = {
+  in_person: 'Sur place',
+  online: 'En ligne',
+}
+
+/** Comment la mission a été réussie, et où, tel que le tueur l'a raconté. */
+function StoryLine({ story }: { story: KillerStory }) {
+  if (!story.how) return null
+  return (
+    <span className="killer-story">
+      {story.channel === 'online' ? <Globe size={14} aria-hidden="true" /> : <MapPin size={14} aria-hidden="true" />}
+      {story.channel && <b>{t(channelLabels[story.channel])}</b>}
+      {t('« {text} »', { text: story.how })}
+    </span>
+  )
+}
+
+/** Réclamer une élimination : où et comment la mission a été réussie. */
+function ClaimForm({ isOnline, isDisabled, onSubmit, onCancel }: {
+  isOnline: boolean
+  isDisabled: boolean
+  onSubmit: (how: string, channel: KillerChannel) => void
+  onCancel: () => void
+}) {
+  const [channel, setChannel] = useState<KillerChannel>(isOnline ? 'online' : 'in_person')
+  const [how, setHow] = useState('')
+  const text = how.trim()
+  return (
+    <form className="killer-claim" onSubmit={(event) => {
+      event.preventDefault()
+      if (text.length >= 3) onSubmit(text, channel)
+    }}>
+      <fieldset>
+        <legend>{t('Où as-tu réussi ta mission ?')}</legend>
+        {(['in_person', 'online'] as const).map((id) => (
+          <button key={id} type="button" className={channel === id ? 'start-button' : 'leave-button'} aria-pressed={channel === id} onClick={() => setChannel(id)}>
+            {id === 'online' ? <Globe size={15} aria-hidden="true" /> : <MapPin size={15} aria-hidden="true" />} {t(channelLabels[id])}
+          </button>
+        ))}
+      </fieldset>
+      <label>{t('Comment as-tu réussi ? Ta cible le lira avant de confirmer.')}
+        <textarea value={how} maxLength={200} rows={3} required placeholder={t('Ex. : je lui ai parlé de la plage, elle a dit « parasol ».')} onChange={(event) => setHow(event.target.value)} />
+      </label>
+      <span className="killer-actions">
+        <button className="start-button" type="submit" disabled={isDisabled || text.length < 3}><Check size={16} aria-hidden="true" /> {t('Envoyer à ma cible')}</button>
+        <button className="leave-button" type="button" onClick={onCancel}>{t('Annuler')}</button>
+      </span>
+    </form>
+  )
 }
 
 /** Bouton en deux temps, pour les gestes qu'on ne rattrape pas. */
@@ -127,6 +180,7 @@ function HostReviews({ game, nameOf, isAction, onAction }: {
                 : t('{victim} n’a pas répondu à {killer} depuis 5 minutes.', { victim: nameOf(review.victim_member_id), killer: nameOf(review.killer_member_id) })}
             </span>
             <em>« {review.mission} »</em>
+            <StoryLine story={review} />
             <span className="killer-actions">
               <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => resolveKillerClaim(review.id, true))}><Check size={15} aria-hidden="true" /> {t('Valider l’élimination')}</button>
               <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => resolveKillerClaim(review.id, false))}><X size={15} aria-hidden="true" /> {t('Rejeter')}</button>
@@ -141,6 +195,7 @@ function HostReviews({ game, nameOf, isAction, onAction }: {
 /** Le Killer en cours : carte personnelle, demandes, état public et commandes de l'hôte. */
 export function KillerPanel({ game, members, currentMember, isHost, isOnline, isAction, onAction }: KillerPanelProps) {
   const [card, setCard] = useState<KillerCard | null>(null)
+  const [isClaiming, setIsClaiming] = useState(false)
   const version = readNumber(game.state, 'version')
   const nameOf = useNames(members)
   useEffect(() => {
@@ -173,6 +228,7 @@ export function KillerPanel({ game, members, currentMember, isHost, isOnline, is
                   <>
                     <strong>{t('{name} affirme avoir réussi sa mission sur toi.', { name: nameOf(card.claim_against_me.killer_member_id) })}</strong>
                     <em>« {card.claim_against_me.mission} »</em>
+                    <StoryLine story={card.claim_against_me} />
                     <span>{t('C’est vrai ?')}</span>
                     <span className="killer-actions">
                       <ConfirmButton label={t('Oui, je suis éliminé')} confirm={t('Confirmer mon élimination')} isDisabled={isAction} onConfirm={() => onAction(() => answerKillerClaim(card.claim_against_me!.id, true))} />
@@ -185,7 +241,9 @@ export function KillerPanel({ game, members, currentMember, isHost, isOnline, is
           )}
 
           {card.target_member_id && <MissionCard target={nameOf(card.target_member_id)} mission={card.mission} />}
-          {isOnline && <p className="role-note">{t('Accomplis ta mission dans la discussion de la salle.')}</p>}
+          <p className="role-note">{isOnline
+            ? t('En ligne : accomplis ta mission en appel ou dans la discussion de la salle.')
+            : t('Sur place à voix haute, ou en ligne dans la discussion : les deux comptent.')}</p>
 
           {card.my_claim
             ? (
@@ -193,12 +251,20 @@ export function KillerPanel({ game, members, currentMember, isHost, isOnline, is
                 <span>{card.my_claim.status === 'pending'
                   ? t('Demande envoyée : on attend la réponse de ta cible.')
                   : t('Ta cible conteste : l’hôte va trancher.')}</span>
+                <StoryLine story={card.my_claim} />
                 <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => cancelKillerClaim(game.id))}>{t('Annuler ma demande')}</button>
               </div>
             )
-            : (
+            : isClaiming
+              ? (
+                <ClaimForm isOnline={isOnline} isDisabled={isAction} onCancel={() => setIsClaiming(false)} onSubmit={(how, channel) => {
+                  setIsClaiming(false)
+                  onAction(() => claimKillerKill(game.id, how, channel))
+                }} />
+              )
+              : (
               <div className="killer-actions">
-                <button className="start-button" type="button" disabled={isAction || !card.target_member_id} onClick={() => onAction(() => claimKillerKill(game.id))}>
+                <button className="start-button" type="button" disabled={isAction || !card.target_member_id} onClick={() => setIsClaiming(true)}>
                   <Check size={16} aria-hidden="true" /> {t('Mission accomplie !')}
                 </button>
                 {card.changes_left > 0 && (
@@ -256,6 +322,7 @@ export function KillerResults({ game, members }: { game: GameSessionGameRow, mem
             <li key={kill.victim_member_id}>
               <span>{t('{killer} a éliminé {victim}', { killer: nameOf(kill.killer_member_id), victim: nameOf(kill.victim_member_id) })}</span>
               <em>« {kill.mission} »</em>
+              <StoryLine story={kill} />
             </li>
           ))}
         </ol>

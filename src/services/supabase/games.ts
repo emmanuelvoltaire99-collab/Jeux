@@ -385,6 +385,24 @@ export async function guessImpostorWord(roundId: string, text: string): Promise<
 }
 
 /** Hôte : passe le tour d'un absent, ouvre ou clôt le vote, termine la dernière chance. */
+/** Indices à voix haute : le joueur dont c'est le tour, ou l'hôte, note que l'indice a été dit. */
+export async function markImpostorClueSpoken(roundId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('mark_impostor_clue_spoken', { p_round_id: roundId })
+  if (error) throw error
+}
+
+/** Vote à main levée : l'hôte enregistre le joueur désigné par le groupe. */
+export async function designateImpostorSuspect(roundId: string, memberId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('designate_impostor_suspect', { p_round_id: roundId, p_member_id: memberId })
+  if (error) throw error
+}
+
+/** Dernière chance à l'oral : un autre joueur dit si l'imposteur a trouvé le mot. */
+export async function judgeImpostorGuess(roundId: string, found: boolean): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('judge_impostor_guess', { p_round_id: roundId, p_found: found })
+  if (error) throw error
+}
+
 export async function advanceImpostor(roundId: string): Promise<void> {
   const { error } = await getSupabaseClient().rpc('advance_impostor', { p_round_id: roundId })
   if (error) throw error

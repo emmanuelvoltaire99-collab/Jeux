@@ -73,6 +73,8 @@ function ImpostorOutcome({ round, secret, members }: { round: PublicGameRoundRow
       <p className="impostor-outcome"><strong>{outcomes[readText(round.round_data, 'reason') ?? ''] ?? ''}</strong></p>
       <p>{impostors.length > 1 ? t('Les imposteurs :') : t('L’imposteur :')} <strong>{impostors.join(', ')}</strong></p>
       {guess && <p>{t('{name} a tenté : « {text} »', { name: accused, text: guess })}</p>}
+      {readField(round.round_data, 'hand_vote') === true && <p className="role-note">{t('Suspect désigné à main levée.')}</p>}
+      {readField(round.round_data, 'spoken_guess') === true && <p className="role-note">{t('Dernière chance jugée à l’oral.')}</p>}
     </>
   )
 }

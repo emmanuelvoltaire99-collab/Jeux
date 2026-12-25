@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Eye, EyeOff, Drama, MessageCircle, Vote } from 'lucide-react'
+import { Check, Eye, EyeOff, Drama, Hand, MessageCircle, Mic, Vote, X } from 'lucide-react'
 import {
   advanceImpostor,
+  designateImpostorSuspect,
   getImpostorCard,
   guessImpostorWord,
+  judgeImpostorGuess,
+  markImpostorClueSpoken,
   submitImpostorClue,
   voteImpostor,
   type ImpostorCard,
@@ -12,7 +15,7 @@ import { readField, readList, readNumber, readText, type GameProps } from './gam
 import { TextForm } from './TextForm'
 import { t, type Message } from '../../i18n'
 
-type Clue = { memberId: string, text: string | null }
+type Clue = { memberId: string, text: string | null, spoken: boolean }
 
 const phaseLabels: Record<string, Message> = {
   clues: 'Indices',
@@ -24,7 +27,7 @@ const phaseLabels: Record<string, Message> = {
 function readClues(data: GameProps['round']['round_data']): Clue[] {
   const clues = readField(data, 'clues')
   return Array.isArray(clues)
-    ? clues.map((clue) => ({ memberId: readText(clue, 'member_id') ?? '', text: readText(clue, 'text') }))
+    ? clues.map((clue) => ({ memberId: readText(clue, 'member_id') ?? '', text: readText(clue, 'text'), spoken: readField(clue, 'spoken') === true }))
     : []
 }
 
@@ -61,6 +64,31 @@ function SecretCard({ card, category, impostorCount }: { card: ImpostorCard | nu
   )
 }
 
+/** Vote à main levée : l'hôte enregistre le joueur que le groupe désigne. */
+function HandVote({ players, nameOf, isDisabled, onDesignate }: {
+  players: string[]
+  nameOf: (id: string | null) => string
+  isDisabled: boolean
+  onDesignate: (id: string) => void
+}) {
+  const [chosen, setChosen] = useState<string | null>(null)
+  return (
+    <div className="vote-control impostor-hand-vote">
+      <span><Hand size={16} aria-hidden="true" /> {t('Vote à main levée : comptez « 3, 2, 1 » et pointez le suspect, puis enregistre le joueur désigné.')}</span>
+      <div>
+        {players.map((id) => (
+          <button key={id} type="button" className={chosen === id ? 'start-button' : 'leave-button'} aria-pressed={chosen === id} disabled={isDisabled} onClick={() => setChosen(id)}>{nameOf(id)}</button>
+        ))}
+      </div>
+      {chosen && (
+        <button className="start-button" type="button" disabled={isDisabled} onClick={() => onDesignate(chosen)}>
+          {t('Le groupe désigne {name}', { name: nameOf(chosen) })}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function ImpostorGame({ round, members, currentMember, isHost, isOnline, myVote, isAction, onAction }: GameProps) {
   const [card, setCard] = useState<ImpostorCard | null>(null)
   useEffect(() => {
@@ -84,6 +112,8 @@ export function ImpostorGame({ round, members, currentMember, isHost, isOnline, 
   const isInGame = currentMember !== null && order.includes(currentMember.id)
   const presentPlayers = order.filter((id) => members.some((member) => member.id === id))
   const isActive = round.status === 'active'
+  // Sur place, les indices se disent à voix haute ; en ligne, ils s'écrivent.
+  const isSpoken = readText(data, 'clue_mode') === 'spoken'
 
   return (
     <div className="impostor">
@@ -100,7 +130,7 @@ export function ImpostorGame({ round, members, currentMember, isHost, isOnline, 
           {clues.map((clue, index) => (
             <li key={index}>
               <span>{nameOf(clue.memberId)}</span>
-              {clue.text ? <strong>{clue.text}</strong> : <em>{t('a passé son tour')}</em>}
+              {clue.text ? <strong>{clue.text}</strong> : clue.spoken ? <em><Mic size={13} aria-hidden="true" /> {t('indice dit à voix haute')}</em> : <em>{t('a passé son tour')}</em>}
             </li>
           ))}
         </ol>
@@ -113,7 +143,20 @@ export function ImpostorGame({ round, members, currentMember, isHost, isOnline, 
             {' · '}
             {speaker === currentMember?.id ? t('À toi de donner un indice.') : t('C’est au tour de {name}.', { name: nameOf(speaker) })}
           </p>
-          {speaker === currentMember?.id && (
+          {isSpoken && speaker === currentMember?.id && (
+            <div className="impostor-spoken">
+              <p><Mic size={18} aria-hidden="true" /> {t('Dis ton indice à voix haute, sans dire le mot.')}</p>
+              <button className="start-button" type="button" disabled={isAction || !isActive} onClick={() => onAction(() => markImpostorClueSpoken(round.id))}>
+                <Check size={16} aria-hidden="true" /> {t('J’ai donné mon indice')}
+              </button>
+            </div>
+          )}
+          {isSpoken && isHost && speaker !== currentMember?.id && (
+            <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => markImpostorClueSpoken(round.id))}>
+              <Mic size={15} aria-hidden="true" /> {t('{name} a donné son indice', { name: nameOf(speaker) })}
+            </button>
+          )}
+          {!isSpoken && speaker === currentMember?.id && (
             <TextForm
               label={t('Ton indice (un mot ou une courte expression)')}
               placeholder={t('Sans dire le mot')}
@@ -133,8 +176,11 @@ export function ImpostorGame({ round, members, currentMember, isHost, isOnline, 
 
       {phase === 'discussion' && (
         <>
-          <p className="role-note"><MessageCircle size={16} aria-hidden="true" /> {isOnline ? t('Débattez dans la discussion : qui semble ne pas connaître le mot ?') : t('Débattez : qui semble ne pas connaître le mot ?')}</p>
-          {isHost && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => advanceImpostor(round.id))}><Vote size={16} aria-hidden="true" /> {t('Ouvrir le vote')}</button>}
+          <p className="role-note"><MessageCircle size={16} aria-hidden="true" /> {isSpoken
+            ? t('Débattez à voix haute : qui semble ne pas connaître le mot ?')
+            : isOnline ? t('Débattez dans la discussion : qui semble ne pas connaître le mot ?') : t('Débattez : qui semble ne pas connaître le mot ?')}</p>
+          {isHost && <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => advanceImpostor(round.id))}><Vote size={16} aria-hidden="true" /> {isSpoken ? t('Voter sur les écrans') : t('Ouvrir le vote')}</button>}
+          {isHost && isSpoken && <HandVote players={presentPlayers} nameOf={nameOf} isDisabled={isAction} onDesignate={(id) => onAction(() => designateImpostorSuspect(round.id, id))} />}
         </>
       )}
 
@@ -157,12 +203,23 @@ export function ImpostorGame({ round, members, currentMember, isHost, isOnline, 
           )}
           <p className="role-note">{t('{count} / {total} ont voté', { count: voted.filter((id) => presentPlayers.includes(id)).length, total: presentPlayers.length })}</p>
           {isHost && <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => advanceImpostor(round.id))}>{t('Clore le vote')}</button>}
+          {isHost && isSpoken && <HandVote players={presentPlayers} nameOf={nameOf} isDisabled={isAction} onDesignate={(id) => onAction(() => designateImpostorSuspect(round.id, id))} />}
         </>
       )}
 
       {phase === 'last_chance' && (
         <>
           <p className="impostor-accused">{t('{name} est démasqué !', { name: nameOf(accused) })} {t('Dernière chance : deviner le mot pour gagner.')}</p>
+          {isSpoken && accused === currentMember?.id && <p className="role-note"><Mic size={16} aria-hidden="true" /> {t('Dis le mot à voix haute : les autres jugent ta réponse. Tu peux aussi l’écrire.')}</p>}
+          {isSpoken && accused !== currentMember?.id && card?.role !== 'impostor' && (isHost || isInGame) && (
+            <div className="impostor-spoken">
+              <p>{t('{name} dit le mot à voix haute. Est-ce le bon ?', { name: nameOf(accused) })}</p>
+              <span className="killer-actions">
+                <button className="start-button" type="button" disabled={isAction} onClick={() => onAction(() => judgeImpostorGuess(round.id, true))}><Check size={15} aria-hidden="true" /> {t('Mot trouvé')}</button>
+                <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => judgeImpostorGuess(round.id, false))}><X size={15} aria-hidden="true" /> {t('Raté')}</button>
+              </span>
+            </div>
+          )}
           {accused === currentMember?.id && (
             <TextForm
               label={t('Quel était le mot ?')}
@@ -173,7 +230,7 @@ export function ImpostorGame({ round, members, currentMember, isHost, isOnline, 
               onSubmit={(text) => onAction(() => guessImpostorWord(round.id, text))}
             />
           )}
-          {isHost && accused !== currentMember?.id && (
+          {!isSpoken && isHost && accused !== currentMember?.id && (
             <button className="leave-button" type="button" disabled={isAction} onClick={() => onAction(() => advanceImpostor(round.id))}>{t('Terminer sans réponse')}</button>
           )}
         </>

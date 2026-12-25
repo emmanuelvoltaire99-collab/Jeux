@@ -90,7 +90,7 @@ export function ProgramPanel({ room, snapshot, isAction, onAction }: ProgramPane
                 )}
               </div>
               {selected?.id === game.id && (
-                <GameSetup key={game.id} game={game} memberCount={room.members.length} isAdult={room.room.is_adult} hasActiveGame={hasActiveGame} isAction={isAction} onAction={onAction} />
+                <GameSetup key={game.id} game={game} memberCount={room.members.length} isAdult={room.room.is_adult} isOnline={room.room.play_mode === 'online'} hasActiveGame={hasActiveGame} isAction={isAction} onAction={onAction} />
               )}
             </li>
           ))}
