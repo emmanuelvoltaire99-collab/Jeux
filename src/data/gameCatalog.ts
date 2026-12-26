@@ -11,6 +11,7 @@ import impostorImage from '../assets/games/imposteur.webp'
 import killerImage from '../assets/games/killer.webp'
 import twoTruthsImage from '../assets/games/deux-verites.webp'
 import werewolfImage from '../assets/games/loup.webp'
+import dansLeMilleImage from '../assets/games/dans-le-mille.webp'
 import type { Message } from '../i18n'
 
 export type GameDefinition = {
@@ -330,5 +331,31 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['secret-roles', 'night-actions', 'secret-vote', 'auto-moderator'],
     players: '6 à 30 joueurs',
+  },
+  {
+    id: 'dans-le-mille',
+    title: 'DANS LE MILLE',
+    category: 'Équipes',
+    image: dansLeMilleImage,
+    tagline: 'Un mot, un nombre, et toute l’équipe vise juste.',
+    description: 'Deux équipes, une grille de vingt images et deux maîtres du jeu qui savent tout. Un seul mot pour guider son équipe… sans tomber sur l’image piégée.',
+    objective: 'Retrouver toutes les images de son équipe avant l’équipe adverse.',
+    rules: [
+      'Les joueurs sont répartis en deux équipes, Lavande et Rose, chacune avec un maître du jeu.',
+      'Seuls les maîtres voient à quelle équipe appartient chaque image.',
+      'À son tour, le maître donne un indice : un seul mot et un nombre d’images.',
+      'Son équipe retourne les images une à une, jusqu’au nombre annoncé plus une.',
+      'Une image neutre ou adverse termine le tour ; l’image Danger fait perdre aussitôt.',
+      'La première équipe qui retrouve toutes ses images gagne.',
+    ],
+    howToPlay: [
+      'Repère ton équipe et ton maître du jeu.',
+      'Maître : choisis un mot qui relie plusieurs de tes images, et leur nombre.',
+      'Équipe : discutez, touchez une image, puis confirmez pour la retourner.',
+      'Arrêtez-vous quand vous voulez avec « On s’arrête là ».',
+      'Sur place, l’indice peut se dire à voix haute.',
+    ],
+    mechanics: ['teams', 'image-grid', 'secret-key', 'clues'],
+    players: '4 à 30 joueurs',
   },
 ]

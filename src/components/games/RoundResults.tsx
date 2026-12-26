@@ -8,6 +8,8 @@ import { RoundPhoto } from './RoundPhoto'
 import { readField, readList, readText } from './gameProps'
 import { t, type Message } from '../../i18n'
 import { deathText, readDeaths, useMemberNames, werewolfRoles } from './werewolf'
+import { DlmGrid, DlmLog } from './DansLeMilleGame'
+import { dlmTeamNames, readDlmCards, readDlmColors } from './dlm'
 
 const choiceLabels: Record<string, Message> = { done: 'L’a déjà fait', never: 'Ne l’a jamais fait' }
 
@@ -20,7 +22,21 @@ type RoundResultsProps = {
 }
 
 function Solution({ gameId, secret }: { gameId: string, secret: RoundResultsData['round']['secret_data'] }) {
-  if (gameId === 'word-guess' || gameId === 'impostor') return <p>{t('Le mot était :')} <strong>{readText(secret, 'word')}</strong></p>
+  if (gameId === 'word-guess' || gameId === 'impostor') {
+    const definition = readText(secret, 'definition')
+    const example = readText(secret, 'example')
+    return (
+      <>
+        <p>{t('Le mot était :')} <strong>{readText(secret, 'word')}</strong></p>
+        {definition && (
+          <div className="word-definition">
+            <p><b>{t('Définition')}</b> {definition}</p>
+            {example && <p><b>{t('Exemple')}</b> <i>{example}</i></p>}
+          </div>
+        )}
+      </>
+    )
+  }
   if (gameId === 'photo-mystery') return <p>{t('La réponse était :')} <strong>{readText(secret, 'answer')}</strong></p>
   if (gameId === 'music-quiz') {
     const title = readText(secret, 'title')
@@ -53,6 +69,7 @@ function ChallengeSummary({ round, currentPlayer, members }: RoundResultsProps) 
 
 export function RoundResults(props: RoundResultsProps) {
   if (props.gameId === 'lucky-wheel' || props.gameId === 'truth-or-dare') return <ChallengeSummary {...props} />
+  if (props.gameId === 'dans-le-mille') return <DlmOutcome round={props.round} />
   return <SecretResults {...props} />
 }
 
@@ -103,6 +120,26 @@ function TwoTruthsOutcome({ round, answers, presenter }: { round: PublicGameRoun
         ))}
       </ol>
     </>
+  )
+}
+
+/** DANS LE MILLE : l'équipe gagnante, la grille complète et les indices. */
+function DlmOutcome({ round }: { round: PublicGameRoundRow }) {
+  const winner = readText(round.round_data, 'winner')
+  const team = winner === 'rose' ? 'rose' : 'lavender'
+  const reason = readText(round.round_data, 'reason')
+  const name = t(dlmTeamNames[team])
+  return (
+    <div className="revealed-results" role="status">
+      <span className="section-kicker">{t('Résultats')}</span>
+      <p className={`impostor-outcome dlm-winner is-${team}`}><strong>{reason === 'danger'
+        ? t('L’autre équipe a retourné l’image Danger : l’équipe {team} gagne !', { team: name })
+        : reason === 'forfeit'
+          ? t('L’autre équipe n’a plus de joueurs : l’équipe {team} gagne !', { team: name })
+          : t('L’équipe {team} a retrouvé toutes ses images et gagne !', { team: name })}</strong></p>
+      <DlmGrid cards={readDlmCards(round.round_data)} revealed={readDlmColors(round.round_data, 'key')} />
+      <DlmLog data={round.round_data} />
+    </div>
   )
 }
 
@@ -177,10 +214,12 @@ function SecretResults({ roomId, round, gameId, currentPlayer, members }: RoundR
         {!['two-truths-one-lie', 'werewolf'].includes(gameId) && <ul>
           {answers.map((answer) => {
             const choice = readText(answer.answer_data, 'choice')
+            const isFoundAloud = readField(answer.answer_data, 'found_aloud') === true
+            if (!answer.answer_text && !choice && !isFoundAloud) return null
             return (
               <li key={answer.member_id}>
                 <span>{answer.member_id === round.current_player_id ? t('{name} (la vraie réponse)', { name: answer.nickname }) : answer.nickname}</span>
-                <strong>{answer.answer_text ?? (choice ? t(choiceLabels[choice]) : '—')}</strong>
+                <strong>{answer.answer_text ?? (choice ? t(choiceLabels[choice]) : t('Trouvé à voix haute'))}{answer.answer_text && isFoundAloud ? ` · ${t('trouvé à voix haute')}` : ''}</strong>
               </li>
             )
           })}

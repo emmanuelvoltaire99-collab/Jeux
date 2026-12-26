@@ -5,8 +5,8 @@ import { readText } from '../components/games/gameProps'
 export type Option = { id: string, label: Message }
 
 export const playModes: Option[] = [
-  { id: 'in_person', label: 'Physique et en ligne' },
-  { id: 'online', label: 'Uniquement en ligne' },
+  { id: 'online', label: 'À distance' },
+  { id: 'in_person', label: 'En présentiel' },
 ]
 
 export const wheelCategories: Option[] = [
@@ -150,6 +150,7 @@ export const gameLimits: Record<string, { maxRounds: number, rotates: boolean }>
   killer: { maxRounds: 1, rotates: false },
   'two-truths-one-lie': { maxRounds: 60, rotates: true },
   werewolf: { maxRounds: 10, rotates: false },
+  'dans-le-mille': { maxRounds: 30, rotates: false },
 }
 
 const roundSteps = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30]
@@ -175,3 +176,6 @@ export function isBackgroundGame(game: GameSessionGameRow): boolean {
 export function getForegroundGame(games: GameSessionGameRow[]): GameSessionGameRow | null {
   return games.find((game) => game.status === 'active' && !isBackgroundGame(game)) ?? null
 }
+
+/** Jeux où, sur place, on peut répondre à voix haute (l'hôte note qui a trouvé). */
+export const foundAloudGames = ['photo-mystery', 'music-quiz', 'best-friends-quiz']

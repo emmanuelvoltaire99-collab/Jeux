@@ -14,7 +14,7 @@ import {
 } from '../services/supabase/games'
 import { deletePhotos } from '../services/supabase/photos'
 import { gameCatalog } from '../data/gameCatalog'
-import { adultLevels, contentLevels, getForegroundGame, getLabel, isBackgroundGame } from '../data/gameOptions'
+import { adultLevels, contentLevels, foundAloudGames, getForegroundGame, getLabel, isBackgroundGame } from '../data/gameOptions'
 import { getGameGuide } from '../guide'
 import { GuideBanner } from './GuideBanner'
 import { Avatar } from './Avatar'
@@ -38,6 +38,8 @@ import { TruthOrDareGame } from './games/TruthOrDareGame'
 import { ImpostorGame } from './games/ImpostorGame'
 import { TwoTruthsGame } from './games/TwoTruthsGame'
 import { WerewolfGame } from './games/WerewolfGame'
+import { DansLeMilleGame } from './games/DansLeMilleGame'
+import { FoundAloud } from './games/InPersonTools'
 import { KillerPanel, KillerResults } from './games/KillerPanel'
 import { t, type Message } from '../i18n'
 
@@ -67,6 +69,7 @@ const gameViews: Record<string, ComponentType<GameProps>> = {
   impostor: ImpostorGame,
   'two-truths-one-lie': TwoTruthsGame,
   werewolf: WerewolfGame,
+  'dans-le-mille': DansLeMilleGame,
 }
 
 /** Jeux où seul le joueur désigné agit : ni réponses, ni verrouillage séparé. */
@@ -76,7 +79,7 @@ const personalGames = ['never-have-i-ever', 'most-likely', 'best-friends-quiz']
 /** Jeux où le joueur désigné ne répond pas. */
 const presenterGames = ['photo-mystery', 'word-guess']
 /** Jeux à phases : la vue du jeu porte ses propres commandes, sans verrouillage ni progression génériques. */
-const phaseGames = ['impostor', 'two-truths-one-lie', 'werewolf']
+const phaseGames = ['impostor', 'two-truths-one-lie', 'werewolf', 'dans-le-mille']
 
 /** Dernier récit du Killer fermé par ce joueur, pour ne pas le rouvrir au rechargement. */
 const recapKey = 'pyjama-killer-recap'
@@ -240,6 +243,11 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
               onAction={onAction}
               onRefresh={onRefresh}
             />
+          )}
+
+          {round && room.room.play_mode === 'in_person' && foundAloudGames.includes(gameId) && !isLate && (round.status === 'active' || round.status === 'locked') && (
+            <FoundAloud round={round} members={roundMembers} presenterId={gameId === 'photo-mystery' ? round.current_player_id : null}
+              canJudge={isHost || (isCurrentPlayer && gameId !== 'music-quiz')} isAction={isAction} onAction={onAction} />
           )}
 
           {round && personalGames.includes(gameId) && !isRoundOver && !isLate && (

@@ -9,7 +9,9 @@ import {
   Sparkles,
   Sun,
   UserRound,
+  Users,
   UsersRound,
+  Wifi,
   X,
 } from 'lucide-react'
 import {
@@ -55,8 +57,8 @@ type RoomVisibility = 'private' | 'public'
 
 
 const playModeHints: Record<string, Message> = {
-  in_person: 'Vous êtes réunis : défis à voix haute, en mouvement et entre voisins',
-  online: 'Chacun chez soi : questions et défis à relever par écrit',
+  in_person: 'Tous dans la même pièce : réponses à voix haute, votes sur téléphone ou à main levée.',
+  online: 'Chacun chez soi : réponses écrites, votes secrets et discussion de la salle.',
 }
 
 /** De 2 à 30 joueurs, comme la contrainte de la base. */
@@ -106,7 +108,8 @@ function App() {
   const [nickname, setNickname] = useState(() => window.localStorage.getItem('pyjama-party-nickname') ?? '')
   const [joinCodeInput, setJoinCodeInput] = useState(inviteCode)
   const [visibility, setVisibility] = useState<RoomVisibility>('private')
-  const [playMode, setPlayMode] = useState<RoomRow['play_mode']>('in_person')
+  // Choix obligatoire de l'hôte : aucun mode n'est présélectionné.
+  const [playMode, setPlayMode] = useState<RoomRow['play_mode'] | null>(null)
   // Sans choix explicite, la salle suit la langue de l'interface.
   const [chosenRoomLanguage, setChosenRoomLanguage] = useState<Language | null>(null)
   const roomLanguage = chosenRoomLanguage ?? language
@@ -123,6 +126,9 @@ function App() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
   const [roomError, setRoomError] = useState('')
+  // Retour visible après chaque action de jeu, et état de la connexion.
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error', text: string } | null>(null)
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine)
   const [homeError, setHomeError] = useState('')
   const [roomSnapshot, setRoomSnapshot] = useState<RoomSnapshot | null>(null)
   const [joinCode, setJoinCode] = useState<string | null>(null)
@@ -360,6 +366,10 @@ function App() {
       setFormError(t('Sélectionne au moins un jeu pour continuer.'))
       return
     }
+    if (!playMode) {
+      setFormError(t('Choisis comment vous jouez : à distance ou en présentiel.'))
+      return
+    }
 
     setIsSubmitting(true)
     try {
@@ -456,12 +466,16 @@ function App() {
 
   async function runGameAction(action: () => Promise<unknown>) {
     setRoomError('')
+    setNotice(null)
     setIsGameAction(true)
     try {
       await action()
+      setNotice({ kind: 'success', text: t('C’est noté !') })
       if (sessionId) await refreshGame(sessionId)
     } catch (error: unknown) {
-      setRoomError(getErrorMessage(error))
+      const message = getErrorMessage(error)
+      setRoomError(message)
+      setNotice({ kind: 'error', text: translate(message) })
     } finally {
       setIsGameAction(false)
     }
@@ -486,6 +500,27 @@ function App() {
       setRoomError(t('Copie impossible. Sélectionne le code pour le copier manuellement.'))
     }
   }
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), notice.kind === 'success' ? 2200 : 7000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
+  useEffect(() => {
+    const goOffline = () => setIsOffline(true)
+    const goOnline = () => {
+      setIsOffline(false)
+      setNotice({ kind: 'success', text: t('Connexion rétablie.') })
+      if (sessionId) void refreshGame(sessionId)
+    }
+    window.addEventListener('offline', goOffline)
+    window.addEventListener('online', goOnline)
+    return () => {
+      window.removeEventListener('offline', goOffline)
+      window.removeEventListener('online', goOnline)
+    }
+  }, [sessionId, refreshGame])
 
   return (
     <div className={route === 'home' ? 'app-shell is-home' : 'app-shell'}>
@@ -552,7 +587,7 @@ function App() {
             publicRooms={publicRooms}
             publicRoomsError={translate(publicRoomsError)}
             onCreate={(mode) => {
-              if (mode) setPlayMode(mode)
+              setPlayMode(mode ?? null)
               openModal('create')
             }}
             onJoin={(code) => {
@@ -568,6 +603,13 @@ function App() {
           />
         )}
       </main>
+      {isOffline && <p className="connection-banner" role="alert">{t('Connexion perdue. Tes actions seront possibles dès le retour du réseau…')}</p>}
+      {notice && (
+        <p className={`action-toast is-${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>
+          {notice.kind === 'success' ? <Check size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />} {notice.text}
+          {notice.kind === 'error' && <button type="button" aria-label={t('Fermer')} onClick={() => setNotice(null)}><X size={14} /></button>}
+        </p>
+      )}
 
       {route === 'room' && roomSnapshot && roomSnapshot.room.status !== 'finished' && <RoomChat key={roomSnapshot.room.id} room={roomSnapshot} />}
 
@@ -597,11 +639,18 @@ function App() {
                   <label className="choice-card"><input type="radio" name="visibility" value="private" checked={visibility === 'private'} onChange={() => setVisibility('private')} /><span>{t('Privée')}<small>{t('Sur invitation ou avec le code')}</small></span></label>
                   <label className="choice-card"><input type="radio" name="visibility" value="public" checked={visibility === 'public'} onChange={() => setVisibility('public')} /><span>{t('Publique')}<small>{t('Visible dans la liste des parties')}</small></span></label>
                 </fieldset>
-                <fieldset className="choice-fieldset">
-                  <legend>{t('Comment jouez-vous ?')}</legend>
-                  {playModes.map((mode) => (
-                    <label className="choice-card" key={mode.id}><input type="radio" name="play-mode" value={mode.id} checked={playMode === mode.id} onChange={() => setPlayMode(mode.id as RoomRow['play_mode'])} /><span>{t(mode.label)}<small>{t(playModeHints[mode.id])}</small></span></label>
-                  ))}
+                <fieldset className="choice-fieldset mode-fieldset">
+                  <legend>{t('Mode de participation')} <small>{t('obligatoire, fixé pour toute la soirée')}</small></legend>
+                  {playModes.map((mode) => {
+                    const Icon = mode.id === 'online' ? Wifi : Users
+                    return (
+                      <label className={playMode === mode.id ? 'choice-card mode-card is-selected' : 'choice-card mode-card'} key={mode.id}>
+                        <input type="radio" name="play-mode" value={mode.id} required checked={playMode === mode.id} onChange={() => setPlayMode(mode.id as RoomRow['play_mode'])} />
+                        <Icon size={26} aria-hidden="true" />
+                        <span>{t(mode.label)}<small>{t(playModeHints[mode.id])}</small></span>
+                      </label>
+                    )
+                  })}
                 </fieldset>
                 <fieldset className="choice-fieldset language-fieldset">
                   <legend>{t('Langue des questions')}</legend>

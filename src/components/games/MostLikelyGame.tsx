@@ -1,9 +1,11 @@
 import { submitVote } from '../../services/supabase/games'
 import type { GameProps } from './gameProps'
+import { HandVotes } from './InPersonTools'
 import { t } from '../../i18n'
 
-export function MostLikelyGame({ round, members, currentMember, myVote, isAction, onAction }: GameProps) {
+export function MostLikelyGame({ round, members, currentMember, myVote, isHost, isOnline, isAction, onAction }: GameProps) {
   return (
+    <>
     <div className="vote-control">
       <span>{t('Vote pour un autre joueur')}</span>
       <div>
@@ -24,5 +26,8 @@ export function MostLikelyGame({ round, members, currentMember, myVote, isAction
         })}
       </div>
     </div>
+    {!isOnline && <p className="role-note">{t('Sur place : vote sur ton téléphone, en secret, ou à main levée si l’hôte l’enregistre.')}</p>}
+    {!isOnline && isHost && round.status === 'active' && <HandVotes round={round} members={members} isAction={isAction} onAction={onAction} />}
+    </>
   )
 }

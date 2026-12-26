@@ -99,6 +99,22 @@ export function getGameGuide(room: RoomSnapshot, snapshot: GameSnapshot): Guide 
 
   if (game.game_id === 'impostor') return getImpostorGuide(room, round.round_data, isHost, me?.id, mine, waiting)
 
+  if (game.game_id === 'dans-le-mille') {
+    const data = round.round_data
+    const turn = readText(data, 'turn') === 'rose' ? 'rose' : 'lavender'
+    const teamName = turn === 'rose' ? t('Rose') : t('Lavande')
+    const inTeam = me !== undefined && readList(readField(data, 'teams'), turn).includes(me.id)
+    const isTurnMaster = me !== undefined && readText(readField(data, 'masters'), turn) === me.id
+    if (readText(data, 'phase') === 'clue') {
+      return isTurnMaster
+        ? mine(2, t('Donne un indice à ton équipe : un mot et un nombre d’images.'))
+        : waiting(2, t('Le maître de l’équipe {team} prépare un indice.', { team: teamName }))
+    }
+    return inTeam && !isTurnMaster
+      ? mine(2, t('Retrouvez les images de votre équipe grâce à l’indice.'))
+      : waiting(2, t('L’équipe {team} cherche ses images.', { team: teamName }))
+  }
+
   if (game.game_id === 'werewolf') {
     const phase = readText(round.round_data, 'phase')
     const isAlive = me !== undefined && readList(round.round_data, 'alive').includes(me.id)

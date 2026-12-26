@@ -312,6 +312,30 @@ export interface Database {
         Args: { p_round_id: string, p_text: string }
         Returns: undefined
       }
+      mark_found_aloud: {
+        Args: { p_round_id: string, p_member_id: string, p_found: boolean }
+        Returns: undefined
+      }
+      record_hand_votes: {
+        Args: { p_round_id: string, p_target_member_id: string, p_voter_ids: string[] }
+        Returns: undefined
+      }
+      get_dlm_key: {
+        Args: { p_round_id: string }
+        Returns: Json
+      }
+      give_dlm_clue: {
+        Args: { p_round_id: string, p_word: string | null, p_number: number }
+        Returns: undefined
+      }
+      pick_dlm_card: {
+        Args: { p_round_id: string, p_index: number }
+        Returns: string
+      }
+      end_dlm_turn: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
       vote_impostor: {
         Args: { p_round_id: string, p_target_member_id: string }
         Returns: undefined

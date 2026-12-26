@@ -481,3 +481,39 @@ export async function advanceWerewolf(roundId: string): Promise<void> {
   const { error } = await getSupabaseClient().rpc('advance_werewolf', { p_round_id: roundId })
   if (error) throw error
 }
+
+/** Présentiel : l'hôte (ou le présentateur) note qui a trouvé à voix haute. */
+export async function markFoundAloud(roundId: string, memberId: string, found: boolean): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('mark_found_aloud', { p_round_id: roundId, p_member_id: memberId, p_found: found })
+  if (error) throw error
+}
+
+/** Présentiel : les mains levées pour un joueur, enregistrées par l'hôte. */
+export async function recordHandVotes(roundId: string, targetId: string, voterIds: string[]): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('record_hand_votes', { p_round_id: roundId, p_target_member_id: targetId, p_voter_ids: voterIds })
+  if (error) throw error
+}
+
+export type DlmColor = 'lavender' | 'rose' | 'neutral' | 'danger'
+
+/** DANS LE MILLE : la grille secrète, pour les maîtres du jeu (pour tous à la fin). */
+export async function getDlmKey(roundId: string): Promise<DlmColor[]> {
+  const { data, error } = await getSupabaseClient().rpc('get_dlm_key', { p_round_id: roundId })
+  if (error) throw error
+  return Array.isArray(data) ? data.filter((color): color is DlmColor => typeof color === 'string') : []
+}
+
+export async function giveDlmClue(roundId: string, word: string | null, count: number): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('give_dlm_clue', { p_round_id: roundId, p_word: word, p_number: count })
+  if (error) throw error
+}
+
+export async function pickDlmCard(roundId: string, index: number): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('pick_dlm_card', { p_round_id: roundId, p_index: index })
+  if (error) throw error
+}
+
+export async function endDlmTurn(roundId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('end_dlm_turn', { p_round_id: roundId })
+  if (error) throw error
+}
