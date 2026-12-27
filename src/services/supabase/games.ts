@@ -1,5 +1,5 @@
-import type { RealtimeChannel } from '@supabase/supabase-js'
 import { ensureAnonymousSession, getSupabaseClient } from './client'
+import { sendOrQueue } from '../pendingActions'
 import type {
   GameAnswerRow,
   GameContentRow,
@@ -20,152 +20,31 @@ export interface GameSnapshot {
   votes: GameVoteRow[]
 }
 
-export async function getActiveSessionId(roomId: string): Promise<string | null> {
+/**
+ * État de la partie en un seul appel (`get_game_state`, lu avec les droits du joueur). Avec
+ * l'empreinte `known` de l'état déjà affiché, le serveur ne renvoie rien si rien n'a changé :
+ * `snapshot` vaut alors `null`.
+ */
+export async function loadGameState(sessionId: string, known: string | null): Promise<{ version: string, snapshot: GameSnapshot | null }> {
   await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
-  const { data, error } = await supabase
-    .from('game_sessions')
-    .select('id')
-    .eq('room_id', roomId)
-    .eq('status', 'active')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
+  const { data, error } = await getSupabaseClient().rpc('get_game_state', { p_session_id: sessionId, p_known: known ?? undefined })
   if (error) throw error
-  return data?.id ?? null
+  const result = data as unknown as { v: string, data?: GameSnapshot }
+  return { version: result.v, snapshot: result.data ?? null }
 }
 
-const roundColumns =
-  'id,session_game_id,round_number,status,current_player_id,content_id,round_data,started_at,locked_at,revealed_at,finished_at,created_at'
-
-/**
- * État de la partie en deux allers-retours : séance, programme et manches ensemble (les manches sont
- * filtrées par la séance via leur jeu), puis réponses et votes du jeu en cours.
- */
-export async function loadGameSnapshot(sessionId: string): Promise<GameSnapshot> {
-  await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
-
-  const [sessionResult, gamesResult, roundsResult] = await Promise.all([
-    supabase.from('game_sessions').select('*').eq('id', sessionId).single(),
-    supabase.from('game_session_games').select('*').eq('session_id', sessionId).order('position').order('created_at').order('id'),
-    supabase
-      .from('game_rounds')
-      .select(`${roundColumns},game_session_games!inner(session_id)`)
-      .eq('game_session_games.session_id', sessionId)
-      .order('round_number'),
-  ])
-
-  if (sessionResult.error) throw sessionResult.error
-  if (gamesResult.error) throw gamesResult.error
-  if (roundsResult.error) throw roundsResult.error
-
-  // Le jeu lié ne sert qu'au filtre : on le retire des lignes.
-  const rounds = (roundsResult.data as unknown as (PublicGameRoundRow & { game_session_games?: unknown })[])
-    .map(({ game_session_games: _filter, ...round }) => round)
-
-  // Réponses et votes du jeu en cours seulement : l'historique se lit manche par manche (get_round_results).
-  const activeIds = new Set(gamesResult.data.filter((game) => game.status === 'active').map((game) => game.id))
-  const roundIds = rounds.filter((round) => activeIds.has(round.session_game_id)).map((round) => round.id)
-  if (roundIds.length === 0) {
-    return { session: sessionResult.data, games: gamesResult.data, rounds, answers: [], votes: [] }
-  }
-
-  const [answersResult, votesResult] = await Promise.all([
-    supabase.from('game_answers').select('*').in('round_id', roundIds),
-    supabase.from('game_votes').select('*').in('round_id', roundIds),
-  ])
-  if (answersResult.error) throw answersResult.error
-  if (votesResult.error) throw votesResult.error
-
-  return {
-    session: sessionResult.data,
-    games: gamesResult.data,
-    rounds,
-    answers: answersResult.data,
-    votes: votesResult.data,
-  }
-}
-
-/**
- * Signaux de la partie : la base envoie un message vide sur le canal privé de la salle à chaque
- * changement (manche, réponse, vote, programme) ; on relit alors l'état par les accès habituels.
- * Un seul message par changement, quel que soit le nombre de joueurs (voir la migration du lot 6).
- */
-export function subscribeToGameRoom(
-  roomId: string,
-  onChange: () => void,
-  onError: (message: string) => void,
-): () => void {
-  const supabase = getSupabaseClient()
-  let channel: RealtimeChannel | undefined
-  let retry: ReturnType<typeof setTimeout> | undefined
-  let delay = 15_000
-  let stopped = false
-
-  const connect = () => {
-    // Le canal privé exige le jeton de la session : on le transmet avant de s'abonner.
-    void supabase.realtime.setAuth().then(() => {
-      if (stopped) return
-      const current = supabase
-        .channel(`pyjama-game:${roomId}`, { config: { private: true } })
-        .on('broadcast', { event: 'change' }, onChange)
-      channel = current
-      current.subscribe((status) => {
-        // Abonnement établi (ou rétabli) : on rattrape ce qui a pu changer entre-temps.
-        if (status === 'SUBSCRIBED') {
-          delay = 15_000
-          onChange()
-        }
-        if (status === 'TIMED_OUT') onError('Connexion instable : la partie se met à jour un peu moins vite.')
-        // Accès refusé (joueur sorti de la salle, jeton périmé) : un canal qui réessaie sans fin
-        // ralentit les autres canaux de la connexion. On le ferme et on retente plus tard ;
-        // la relecture régulière (keepInSync) garde l'écran à jour entre-temps.
-        if (status === 'CHANNEL_ERROR' && channel === current) {
-          onError('Connexion instable : la partie se met à jour un peu moins vite.')
-          channel = undefined
-          void supabase.removeChannel(current)
-          if (!stopped) retry = setTimeout(connect, delay)
-          delay = Math.min(delay * 2, 120_000)
-        }
-      })
-    })
-  }
-  connect()
-
-  return () => {
-    stopped = true
-    clearTimeout(retry)
-    if (channel) void supabase.removeChannel(channel)
-  }
-}
-
+/** Réponse écrite ou choix. Sans réseau, elle est gardée et part au retour de la connexion. */
 export async function submitAnswer(
   roundId: string,
   answerText: string | null = null,
   answerData: Json = {},
-): Promise<GameAnswerRow> {
-  await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
-  const { data, error } = await supabase.rpc('submit_answer', {
-    p_round_id: roundId,
-    p_answer_text: answerText,
-    p_answer_data: answerData,
-  })
-  if (error) throw error
-  return data
+): Promise<void> {
+  await sendOrQueue('answer', roundId, { answerText, answerData })
 }
 
-export async function submitVote(roundId: string, targetMemberId: string): Promise<GameVoteRow> {
-  await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
-  const { data, error } = await supabase.rpc('submit_vote', {
-    p_round_id: roundId,
-    p_target_member_id: targetMemberId,
-  })
-  if (error) throw error
-  return data
+/** Vote. Sans réseau, il est gardé et part au retour de la connexion. */
+export async function submitVote(roundId: string, targetMemberId: string): Promise<void> {
+  await sendOrQueue('vote', roundId, { targetMemberId })
 }
 
 export async function lockRound(roundId: string): Promise<GameRoundRow> {

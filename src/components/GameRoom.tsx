@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { BookOpen, ListOrdered } from 'lucide-react'
 import type { RoomSnapshot } from '../services/supabase/rooms'
 import {
@@ -38,7 +38,8 @@ import { TruthOrDareGame } from './games/TruthOrDareGame'
 import { ImpostorGame } from './games/ImpostorGame'
 import { TwoTruthsGame } from './games/TwoTruthsGame'
 import { WerewolfGame } from './games/WerewolfGame'
-import { DansLeMilleGame } from './games/DansLeMilleGame'
+// DANS LE MILLE et ses 92 pictogrammes : téléchargé seulement quand ce jeu est lancé.
+const DansLeMilleGame = lazy(() => import('./games/DansLeMilleGame').then((module) => ({ default: module.DansLeMilleGame })))
 import { FoundAloud } from './games/InPersonTools'
 import { KillerPanel, KillerResults } from './games/KillerPanel'
 import { t, type Message } from '../i18n'
@@ -225,6 +226,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
           )}
 
           {round && !isRoundOver && !isLate && GameView && (
+            <Suspense fallback={<p className="room-message" role="status">{t('Chargement du jeu…')}</p>}>
             <GameView
               key={round.id}
               roomId={roomId}
@@ -243,6 +245,7 @@ export function GameRoom({ room, snapshot, error, isAction, onAction, onRefresh,
               onAction={onAction}
               onRefresh={onRefresh}
             />
+            </Suspense>
           )}
 
           {round && room.room.play_mode === 'in_person' && foundAloudGames.includes(gameId) && !isLate && (round.status === 'active' || round.status === 'locked') && (

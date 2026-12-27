@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { MessageCircle, Send, Trash2, X } from 'lucide-react'
 import type { RoomSnapshot } from '../services/supabase/rooms'
 import type { RoomMessageRow } from '../services/supabase/database.types'
-import { deleteMessage, loadMessages, sendMessage, subscribeToMessages } from '../services/supabase/chat'
-import { keepInSync } from '../services/resync'
+import { deleteMessage, loadMessages, sendMessage } from '../services/supabase/chat'
+import { adaptivePoll, onChatSignal } from '../services/sync'
 import { getErrorMessage } from '../services/errors'
 import { t, translate } from '../i18n'
 
@@ -31,31 +31,35 @@ export function RoomChat({ room }: { room: RoomSnapshot }) {
     setSeenAt((previous) => lastAt > previous ? lastAt : previous)
   }, [roomId])
 
-  const refresh = useCallback(() => {
-    void loadMessages(roomId)
-      .then((list) => {
-        setMessages(list)
-        if (isOpenRef.current) markSeen(list)
-      })
-      .catch(() => undefined)
-  }, [roomId, markSeen])
+  // Renvoie `true` si la liste a changé (la relecture de secours ralentit sinon).
+  const lastSeenList = useRef('')
+  const refresh = useCallback(() => loadMessages(roomId)
+    .then((list) => {
+      const signature = `${list.length}:${list.at(-1)?.id ?? ''}:${list[0]?.id ?? ''}`
+      const changed = signature !== lastSeenList.current
+      lastSeenList.current = signature
+      if (changed) setMessages(list)
+      if (isOpenRef.current) markSeen(list)
+      return changed
+    }), [roomId, markSeen])
 
   useEffect(() => {
     let timer: number | undefined
     const schedule = () => {
       timer ??= window.setTimeout(() => {
         timer = undefined
-        refresh()
+        void refresh().catch(() => undefined)
       }, 200)
     }
-    refresh()
-    const unsubscribe = subscribeToMessages(roomId, schedule)
-    // Filet de sécurité plus lent que pour la partie : un message en retard est moins grave.
-    const stopSync = keepInSync(refresh, 30000)
+    lastSeenList.current = ''
+    void refresh().catch(() => undefined)
+    // Pas de canal propre : les signaux de discussion arrivent par le canal unique de la salle.
+    const stopSignals = onChatSignal(schedule)
+    const stopPoll = adaptivePoll(refresh, 120_000)
     return () => {
       window.clearTimeout(timer)
-      stopSync()
-      unsubscribe()
+      stopPoll()
+      stopSignals()
     }
   }, [roomId, refresh])
 

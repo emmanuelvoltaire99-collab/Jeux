@@ -5,7 +5,8 @@ import { claimHost, touchPresence } from '../services/supabase/chat'
 import { getErrorMessage } from '../services/errors'
 import { t, translate } from '../i18n'
 
-const beat = 30_000
+// Une minute : assez pour repérer un hôte absent (3 min), peu de données sur un réseau lent.
+const beat = 60_000
 /** Même seuil que `claim_host` côté serveur. */
 const claimAfter = 180
 
@@ -23,7 +24,7 @@ export function HostWatch({ room }: { room: RoomSnapshot }) {
   useEffect(() => {
     let active = true
     const touch = () => {
-      if (document.hidden) return
+      if (document.hidden || !navigator.onLine) return
       void touchPresence(roomId)
         .then((idle) => { if (active) setHostIdle(idle) })
         .catch(() => undefined)

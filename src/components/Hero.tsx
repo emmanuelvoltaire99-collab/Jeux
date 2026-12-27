@@ -30,7 +30,7 @@ export function Hero({ activeRoomName, onCreate, onJoin, onReturnToRoom }: HeroP
         <div className="hero-hand">
           <Moon className="hero-moon" />
           {hand.map((game) => (
-            <img className="hero-card" key={game.id} src={game.image} alt="" width="768" height="768" />
+            <img className="hero-card" key={game.id} src={game.image} alt="" width="512" height="512" decoding="async" fetchPriority="low" />
           ))}
         </div>
         <svg className="hero-hills" viewBox="0 0 1440 220" preserveAspectRatio="none">

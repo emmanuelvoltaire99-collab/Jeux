@@ -1,4 +1,3 @@
-import type { RealtimeChannel } from '@supabase/supabase-js'
 import { getSupabaseClient } from './client'
 import type { RoomMessageRow } from './database.types'
 
@@ -26,20 +25,6 @@ export async function deleteMessage(messageId: string): Promise<void> {
   if (error) throw error
 }
 
-/** Prévient à chaque message ajouté ou retiré, et une fois l’écoute prête pour rattraper les messages manqués. */
-export function subscribeToMessages(roomId: string, onChange: () => void): () => void {
-  const supabase = getSupabaseClient()
-  const channel: RealtimeChannel = supabase
-    .channel(`chat:${roomId}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'room_messages', filter: `room_id=eq.${roomId}` }, onChange)
-    .on('system', {}, (message: { extension?: string, status?: string }) => {
-      if (message.extension === 'postgres_changes' && message.status === 'ok') onChange()
-    })
-    .subscribe()
-  return () => {
-    void supabase.removeChannel(channel)
-  }
-}
 
 /** Signe de vie ; renvoie depuis combien de secondes l'hôte est silencieux. */
 export async function touchPresence(roomId: string): Promise<number | null> {

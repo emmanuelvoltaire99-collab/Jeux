@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { getLabel, truthOrDareChoices, wheelCategories } from '../../data/gameOptions'
 import type { RoomMemberRow } from '../../services/supabase/database.types'
 import { getRoundResults, type PublicGameRoundRow, type RoundResultsData } from '../../services/supabase/games'
@@ -8,8 +8,11 @@ import { RoundPhoto } from './RoundPhoto'
 import { readField, readList, readText } from './gameProps'
 import { t, type Message } from '../../i18n'
 import { deathText, readDeaths, useMemberNames, werewolfRoles } from './werewolf'
-import { DlmGrid, DlmLog } from './DansLeMilleGame'
 import { dlmTeamNames, readDlmCards, readDlmColors } from './dlm'
+
+// Grille de DANS LE MILLE (pictogrammes) : téléchargée seulement pour ses résultats.
+const DlmGrid = lazy(() => import('./DansLeMilleGame').then((module) => ({ default: module.DlmGrid })))
+const DlmLog = lazy(() => import('./DansLeMilleGame').then((module) => ({ default: module.DlmLog })))
 
 const choiceLabels: Record<string, Message> = { done: 'L’a déjà fait', never: 'Ne l’a jamais fait' }
 
@@ -137,8 +140,10 @@ function DlmOutcome({ round }: { round: PublicGameRoundRow }) {
         : reason === 'forfeit'
           ? t('L’autre équipe n’a plus de joueurs : l’équipe {team} gagne !', { team: name })
           : t('L’équipe {team} a retrouvé toutes ses images et gagne !', { team: name })}</strong></p>
-      <DlmGrid cards={readDlmCards(round.round_data)} revealed={readDlmColors(round.round_data, 'key')} />
-      <DlmLog data={round.round_data} />
+      <Suspense fallback={null}>
+        <DlmGrid cards={readDlmCards(round.round_data)} revealed={readDlmColors(round.round_data, 'key')} />
+        <DlmLog data={round.round_data} />
+      </Suspense>
     </div>
   )
 }

@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { en } from './en'
+// Le dictionnaire anglais n'est téléchargé que pour un joueur qui choisit l'anglais (76 Ko de moins
+// pour les autres, précieux en 2G). Le type reste vérifié à la compilation.
+import type { en } from './en'
 
 export type Language = 'fr' | 'en'
 /** Texte français de référence, dont la traduction existe. */
@@ -22,6 +24,12 @@ function getInitialLanguage(): Language {
 }
 
 let language: Language = getInitialLanguage()
+let english: Record<Message, string> | null = null
+
+/** Charge le dictionnaire anglais (une seule fois). */
+export async function loadEnglish(): Promise<void> {
+  english ??= (await import('./en')).en
+}
 
 function applyToDocument() {
   document.documentElement.lang = language
@@ -31,7 +39,15 @@ function applyToDocument() {
 }
 applyToDocument()
 
-export function setLanguage(next: Language) {
+export async function setLanguage(next: Language) {
+  if (next === 'en') {
+    try {
+      await loadEnglish()
+    } catch {
+      // Dictionnaire injoignable (hors ligne, jamais chargé) : on reste en français.
+      return
+    }
+  }
   language = next
   try {
     window.localStorage.setItem(storageKey, next)
@@ -56,7 +72,7 @@ export function useLanguage(): Language {
 
 /** Texte dans la langue du joueur. `{nom}` est remplacé par `params.nom`. */
 export function t(message: Message, params: Params = {}): string {
-  const text: string = language === 'en' ? en[message] : message
+  const text: string = language === 'en' && english ? english[message] : message
   return text.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(params[name] ?? placeholder))
 }
 
@@ -69,5 +85,10 @@ const renamed: Record<string, Message> = {
 /** Pour un texte venu du serveur : traduit s'il est connu, sinon rendu tel quel. */
 export function translate(text: string): string {
   const message = renamed[text] ?? text
-  return message in en ? t(message as Message) : message
+  return english && message in english ? t(message as Message) : message
+}
+
+/** Langue à préparer avant le premier affichage. */
+export function getLanguage(): Language {
+  return language
 }

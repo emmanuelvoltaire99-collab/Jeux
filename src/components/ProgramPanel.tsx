@@ -28,7 +28,7 @@ function GameName({ gameId }: { gameId: string }) {
   const definition = gameCatalog.find((game) => game.id === gameId)
   return (
     <>
-      {definition && <img src={definition.image} alt="" width="768" height="768" />}
+      {definition && <img src={definition.image} alt="" width="512" height="512" decoding="async" />}
       <strong>{definition ? t(definition.title) : gameId}</strong>
     </>
   )
@@ -105,7 +105,7 @@ export function ProgramPanel({ room, snapshot, isAction, onAction }: ProgramPane
               <div className="game-choice-list program-catalog">
                 {gameCatalog.map((game) => (
                   <button type="button" key={game.id} disabled={isAction} onClick={() => onAction(() => addProgramGame(sessionId, game.id))}>
-                    <img src={game.image} alt="" width="768" height="768" />
+                    <img src={game.thumb} alt="" width="128" height="128" loading="lazy" decoding="async" />
                     <span>
                       {t(game.title)}
                       {playCounts.has(game.id) && <small>{t('Joué {count} fois', { count: playCounts.get(game.id) ?? 0 })}</small>}

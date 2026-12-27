@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
   Check,
+  CloudOff,
   Gamepad2,
   House,
   Moon,
@@ -22,21 +23,19 @@ import {
   getRoomJoinCode,
   leaveRoom,
   listPublicRooms,
-  refreshRoom,
+  loadRoomState,
   restoreRoom,
-  subscribeToRoom,
   type PublicRoom,
   type RoomSnapshot,
 } from './services/supabase/rooms'
 import { gameCatalog, type GameDefinition } from './data/gameCatalog'
-import {
-  getActiveSessionId,
-  loadGameSnapshot,
-  startSession,
-  subscribeToGameRoom,
-  type GameSnapshot,
-} from './services/supabase/games'
-import { keepInSync } from './services/resync'
+import { loadGameState, startSession, type GameSnapshot } from './services/supabase/games'
+import { ensureAnonymousSession } from './services/supabase/client'
+import { tracked } from './services/connection'
+import { adaptivePoll, emitChatSignal, openRoomSignals, singleFlight } from './services/sync'
+import { clearPendingActions, flushPendingActions, onActionSynced, PendingActionError } from './services/pendingActions'
+import { forgetRoomOffline, keepGameOffline, keepRoomOffline, readRoomOffline } from './services/offlineState'
+import { ConnectionStatus, PendingActions } from './components/ConnectionStatus'
 import { getInviteLink, getJoinCodeProblem, normalizeJoinCode, takeInviteCode } from './joinCode'
 import { goTo, useRoute } from './route'
 import { playModes, roomLanguages } from './data/gameOptions'
@@ -44,13 +43,17 @@ import type { RoomRow } from './services/supabase/database.types'
 import { Brand } from './components/Brand'
 import { HomePage } from './components/HomePage'
 import { Lobby } from './components/Lobby'
-import { GameRoom } from './components/GameRoom'
 import './App.css'
 import { setLanguage, t, translate, useLanguage, type Language, type Message } from './i18n'
 import { getGameGuide } from './guide'
-import { getErrorMessage } from './services/errors'
+import { getErrorMessage, isNetworkFailure } from './services/errors'
 import { RoomChat } from './components/RoomChat'
 import { HostWatch } from './components/HostWatch'
+
+// Les écrans de jeu (13 jeux) ne sont téléchargés qu'à l'entrée dans une salle : l'accueil s'affiche
+// plus vite sur un réseau lent. Le chargement est lancé dès qu'une salle est connue.
+const loadGameRoom = () => import('./components/GameRoom')
+const GameRoom = lazy(() => loadGameRoom().then((module) => ({ default: module.GameRoom })))
 
 type ModalType = 'create' | 'join' | 'profile' | 'game' | null
 type RoomVisibility = 'private' | 'public'
@@ -127,8 +130,7 @@ function App() {
   const [formError, setFormError] = useState('')
   const [roomError, setRoomError] = useState('')
   // Retour visible après chaque action de jeu, et état de la connexion.
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error', text: string } | null>(null)
-  const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine)
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error' | 'pending', text: string } | null>(null)
   const [homeError, setHomeError] = useState('')
   const [roomSnapshot, setRoomSnapshot] = useState<RoomSnapshot | null>(null)
   const [joinCode, setJoinCode] = useState<string | null>(null)
@@ -170,29 +172,44 @@ function App() {
 
   // Évite qu'une restauration lente remplace une salle rejointe entre-temps.
   const hasEnteredRoom = useRef(false)
+  // Empreintes des états affichés : le serveur ne renvoie rien tant qu'ils n'ont pas changé.
+  const roomVersion = useRef<string | null>(null)
+  const gameVersion = useRef<string | null>(null)
+  // Lectures et signaux de la partie, partagés avec les actions et le canal de la salle.
+  const loadGameRef = useRef<(() => Promise<boolean>) | undefined>(undefined)
+  const gameSignalRef = useRef<(() => void) | undefined>(undefined)
+  const loadRoomRef = useRef<(() => Promise<boolean>) | undefined>(undefined)
 
-  // Restaure la salle après un rechargement de la page.
+  // Restaure la salle après un rechargement de la page. Sans réseau, réaffiche le dernier état gardé.
   useEffect(() => {
     const saved = readSavedRoom()
     if (!saved) return
 
     let active = true
     void restoreRoom(saved.roomId)
-      .then(async (restored) => {
-        const restoredSessionId = restored && restored.room.status !== 'waiting'
-          ? await getActiveSessionId(restored.room.id)
-          : null
+      .then((restored) => {
         if (!active || hasEnteredRoom.current) return
-        if (!restored || restored.room.status === 'finished') {
+        if (!restored?.data || restored.data.snapshot.room.status === 'finished') {
           saveRoom(null)
           return
         }
-        setRoomSnapshot(restored)
+        roomVersion.current = restored.version
+        setRoomSnapshot(restored.data.snapshot)
         setJoinCode(saved.joinCode)
-        setSessionId(restoredSessionId)
+        setSessionId(restored.data.sessionId)
       })
-      .catch((error: unknown) => {
-        if (active) setHomeError(getErrorMessage(error))
+      .catch(async (error: unknown) => {
+        if (!active) return
+        const kept = isNetworkFailure(error) ? await readRoomOffline(saved.roomId) : null
+        if (!active || hasEnteredRoom.current) return
+        if (kept) {
+          setRoomSnapshot(kept.room)
+          setJoinCode(saved.joinCode)
+          setSessionId(kept.sessionId)
+          if (kept.game) setGameSnapshot(kept.game)
+          return
+        }
+        setHomeError(getErrorMessage(error))
       })
       .finally(() => {
         if (active) setIsRestoring(false)
@@ -212,86 +229,99 @@ function App() {
     window.scrollTo({ top: 0 })
   }, [route])
 
-  // Ignore les réponses obsolètes quand plusieurs chargements se chevauchent.
-  const loadSequence = useRef(0)
-  const refreshGame = useCallback(async (targetSessionId: string) => {
-    loadSequence.current += 1
-    const sequence = loadSequence.current
-    const snapshot = await loadGameSnapshot(targetSessionId)
-    if (sequence === loadSequence.current) setGameSnapshot(snapshot)
-  }, [])
-
+  const refreshGameNow = useCallback(() => loadGameRef.current?.() ?? Promise.resolve(false), [])
   const refreshCurrentGame = useCallback(() => {
-    if (sessionId) void refreshGame(sessionId).catch(() => undefined)
-  }, [sessionId, refreshGame])
+    void refreshGameNow().catch(() => undefined)
+  }, [refreshGameNow])
 
+  // Partie : une lecture groupée, relancée par les signaux du canal de la salle et, en secours,
+  // par une relecture dont le rythme dépend de l'état du temps réel.
   useEffect(() => {
-    if (!sessionId || !activeRoomId) return
+    if (!sessionId) return
 
     let active = true
-    // Une seule relecture à la fois : un signal reçu pendant la lecture en déclenche une seule après.
-    let loading = false
-    let pending = false
-    const refresh = () => {
-      if (loading) {
-        pending = true
-        return
-      }
-      loading = true
-      void refreshGame(sessionId)
-        .catch((error: unknown) => {
-          if (active) setRoomError(getErrorMessage(error))
-        })
-        .finally(() => {
-          loading = false
-          if (active && pending) {
-            pending = false
-            scheduleRefresh()
-          }
-        })
-    }
+    let isFirst = true
+    gameVersion.current = null
+    const load = singleFlight(async () => {
+      const state = await tracked(loadGameState(sessionId, gameVersion.current))
+      if (!active || !state.snapshot) return false
+      gameVersion.current = state.version
+      setGameSnapshot(state.snapshot)
+      void ensureAnonymousSession().then((userId) => keepGameOffline(userId, state.snapshot!))
+      return true
+    })
+    const loadQuietly = () => load().catch((error: unknown) => {
+      // Coupure : l'indicateur de connexion le montre déjà, l'écran garde le dernier état.
+      if (active && !isNetworkFailure(error)) setRoomError(getErrorMessage(error))
+      return false
+    })
     // Regroupe les rafales : à 30 joueurs, les réponses arrivent presque ensemble.
     let timer: number | undefined
-    function scheduleRefresh() {
+    const schedule = () => {
       timer ??= window.setTimeout(() => {
         timer = undefined
-        refresh()
+        void loadQuietly()
       }, 250)
     }
-    refresh()
-    const unsubscribe = subscribeToGameRoom(activeRoomId, scheduleRefresh, setRoomError)
-    const stopSync = keepInSync(refreshCurrentGame)
+    loadGameRef.current = load
+    gameSignalRef.current = schedule
+    void load().catch((error: unknown) => {
+      if (active && isFirst) setRoomError(getErrorMessage(error))
+    }).finally(() => {
+      isFirst = false
+    })
+    const stopPoll = adaptivePoll(loadQuietly)
 
     return () => {
       active = false
       window.clearTimeout(timer)
-      stopSync()
-      unsubscribe()
+      stopPoll()
+      if (loadGameRef.current === load) loadGameRef.current = undefined
+      if (gameSignalRef.current === schedule) gameSignalRef.current = undefined
     }
-  }, [sessionId, activeRoomId, refreshGame, refreshCurrentGame])
+  }, [sessionId])
 
+  // Salle : un seul canal temps réel par joueur, qui répartit les signaux (salle, partie, discussion).
   useEffect(() => {
     if (!activeRoomId) return
     let active = true
-    const refresh = async (isQuiet = false) => {
-      try {
-        const updatedRoom = await refreshRoom(activeRoomId)
-        if (!active) return
-        setRoomSnapshot(updatedRoom)
-        if (updatedRoom.room.status === 'waiting') return
-        const activeSessionId = await getActiveSessionId(activeRoomId)
-        if (active && activeSessionId) setSessionId(activeSessionId)
-      } catch (error: unknown) {
-        if (active && !isQuiet) setRoomError(getErrorMessage(error))
-      }
+    const load = singleFlight(async () => {
+      const state = await tracked(loadRoomState(activeRoomId, roomVersion.current))
+      if (!active || !state.data) return false
+      roomVersion.current = state.version
+      const { snapshot, sessionId: activeSessionId } = state.data
+      setRoomSnapshot(snapshot)
+      if (activeSessionId) setSessionId(activeSessionId)
+      void keepRoomOffline(snapshot, activeSessionId)
+      return true
+    })
+    const loadQuietly = () => load().catch((error: unknown) => {
+      if (active && !isNetworkFailure(error)) setRoomError(getErrorMessage(error))
+      return false
+    })
+    let timer: number | undefined
+    const schedule = () => {
+      timer ??= window.setTimeout(() => {
+        timer = undefined
+        void loadQuietly()
+      }, 250)
     }
-    const unsubscribe = subscribeToRoom(activeRoomId, () => void refresh(), setRoomError)
-    const stopSync = keepInSync(() => void refresh(true))
+    loadRoomRef.current = load
+    const stopSignals = openRoomSignals(activeRoomId, (scope) => {
+      if (scope === 'room' || scope === 'all') schedule()
+      if (scope === 'game' || scope === 'all') gameSignalRef.current?.()
+      if (scope === 'chat' || scope === 'all') emitChatSignal()
+      // Canal (re)connecté : c'est le moment d'envoyer ce qui attendait.
+      if (scope === 'all') void flushPendingActions()
+    })
+    const stopPoll = adaptivePoll(loadQuietly)
 
     return () => {
       active = false
-      stopSync()
-      unsubscribe()
+      window.clearTimeout(timer)
+      stopPoll()
+      stopSignals()
+      if (loadRoomRef.current === load) loadRoomRef.current = undefined
     }
   }, [activeRoomId])
 
@@ -323,7 +353,7 @@ function App() {
     // Un lien d'invitation peut faire changer de salle : on libère la place dans l'ancienne.
     const previousRoomId = roomSnapshot?.room.id ?? readSavedRoom()?.roomId
     if (previousRoomId && previousRoomId !== snapshot.room.id) void leaveRoom(previousRoomId).catch(() => undefined)
-    loadSequence.current += 1
+    roomVersion.current = null
     setGameSnapshot(null)
     setSessionId(null)
     setRoomSnapshot(snapshot)
@@ -436,7 +466,8 @@ function App() {
     setRoomError('')
     try {
       await leaveRoom(roomSnapshot.room.id)
-      loadSequence.current += 1
+      void forgetRoomOffline(roomSnapshot.room.id, sessionId)
+      void clearPendingActions()
       setSessionId(null)
       setGameSnapshot(null)
       setRoomSnapshot(null)
@@ -454,9 +485,9 @@ function App() {
     setIsStartingRoom(true)
     try {
       const startedSessionId = await startSession(roomSnapshot.room.id, roundCount)
+      // La lecture de la partie démarre avec l'identifiant ; la salle suit par son signal.
       setSessionId(startedSessionId)
-      await refreshGame(startedSessionId)
-      setRoomSnapshot(await refreshRoom(roomSnapshot.room.id))
+      await loadRoomRef.current?.().catch(() => undefined)
     } catch (error: unknown) {
       setRoomError(getErrorMessage(error))
     } finally {
@@ -471,8 +502,13 @@ function App() {
     try {
       await action()
       setNotice({ kind: 'success', text: t('C’est noté !') })
-      if (sessionId) await refreshGame(sessionId)
+      // Seule la partie est relue (et rien n'est renvoyé si le signal l'a déjà fait).
+      await refreshGameNow().catch(() => undefined)
     } catch (error: unknown) {
+      if (error instanceof PendingActionError) {
+        setNotice({ kind: 'pending', text: t('Pas de réseau : ton action est gardée et partira dès le retour de la connexion.') })
+        return
+      }
       const message = getErrorMessage(error)
       setRoomError(message)
       setNotice({ kind: 'error', text: translate(message) })
@@ -507,20 +543,25 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
+  // Retour du réseau : un message discret (les lectures reprennent d'elles-mêmes).
   useEffect(() => {
-    const goOffline = () => setIsOffline(true)
-    const goOnline = () => {
-      setIsOffline(false)
-      setNotice({ kind: 'success', text: t('Connexion rétablie.') })
-      if (sessionId) void refreshGame(sessionId)
-    }
-    window.addEventListener('offline', goOffline)
+    const goOnline = () => setNotice({ kind: 'success', text: t('Connexion rétablie.') })
     window.addEventListener('online', goOnline)
-    return () => {
-      window.removeEventListener('offline', goOffline)
-      window.removeEventListener('online', goOnline)
-    }
-  }, [sessionId, refreshGame])
+    return () => window.removeEventListener('online', goOnline)
+  }, [])
+
+  // Action gardée hors ligne puis acceptée par le serveur.
+  useEffect(() => onActionSynced(() => {
+    setNotice({ kind: 'success', text: t('Synchronisé : ton action est bien arrivée.') })
+    void refreshGameNow().catch(() => undefined)
+  }), [refreshGameNow])
+
+  useEffect(() => {
+    if (!activeRoomId) return
+    void flushPendingActions()
+    // Dans une salle, les écrans de jeu serviront bientôt : on les télécharge en avance.
+    void loadGameRoom().catch(() => undefined)
+  }, [activeRoomId])
 
   return (
     <div className={route === 'home' ? 'app-shell is-home' : 'app-shell'}>
@@ -529,7 +570,8 @@ function App() {
           <Brand />
         </button>
         <nav className="top-actions" aria-label={t('Navigation principale')}>
-          <button className="icon-button language-button" type="button" lang={language === 'fr' ? 'en' : 'fr'} aria-label={language === 'fr' ? 'Switch to English' : 'Passer en français'} onClick={() => setLanguage(language === 'fr' ? 'en' : 'fr')}>
+          <ConnectionStatus inRoom={route === 'room' && Boolean(activeRoomId)} />
+          <button className="icon-button language-button" type="button" lang={language === 'fr' ? 'en' : 'fr'} aria-label={language === 'fr' ? 'Switch to English' : 'Passer en français'} onClick={() => void setLanguage(language === 'fr' ? 'en' : 'fr')}>
             {language === 'fr' ? 'EN' : 'FR'}
           </button>
           <button className="icon-button" type="button" aria-label={theme === 'light' ? t('Activer le thème sombre') : t('Activer le thème clair')} onClick={toggleTheme}>
@@ -543,6 +585,7 @@ function App() {
         {route === 'room' && !roomSnapshot && <p className="room-message" role="status">{t('Retour dans ta salle…')}</p>}
 
         {route === 'room' && roomSnapshot && <HostWatch room={roomSnapshot} />}
+        {route === 'room' && <PendingActions />}
 
         {route === 'room' && roomSnapshot?.room.status === 'waiting' && (
           <Lobby
@@ -561,6 +604,7 @@ function App() {
         )}
 
         {route === 'room' && roomSnapshot && roomSnapshot.room.status !== 'waiting' && gameSnapshot && (
+          <Suspense fallback={<section className="lobby-panel"><h2>{t('Connexion à la salle de jeu…')}</h2><p className="room-message" role="status">{t('Chargement de la session active.')}</p></section>}>
           <GameRoom
             room={roomSnapshot}
             snapshot={gameSnapshot}
@@ -574,6 +618,7 @@ function App() {
             onCopyCode={() => joinCode && void copyToClipboard(joinCode, t('Code copié dans le presse-papiers.'))}
             onCopyLink={() => joinCode && void copyToClipboard(getInviteLink(joinCode), t('Lien d’invitation copié dans le presse-papiers.'))}
           />
+          </Suspense>
         )}
 
         {route === 'room' && roomSnapshot && roomSnapshot.room.status !== 'waiting' && !gameSnapshot && (
@@ -603,10 +648,11 @@ function App() {
           />
         )}
       </main>
-      {isOffline && <p className="connection-banner" role="alert">{t('Connexion perdue. Tes actions seront possibles dès le retour du réseau…')}</p>}
       {notice && (
         <p className={`action-toast is-${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>
-          {notice.kind === 'success' ? <Check size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />} {notice.text}
+          {notice.kind === 'success' && <Check size={16} aria-hidden="true" />}
+          {notice.kind === 'pending' && <CloudOff size={16} aria-hidden="true" />}
+          {notice.kind === 'error' && <X size={16} aria-hidden="true" />} {notice.text}
           {notice.kind === 'error' && <button type="button" aria-label={t('Fermer')} onClick={() => setNotice(null)}><X size={14} /></button>}
         </p>
       )}
@@ -683,7 +729,7 @@ function App() {
             ) : modal === 'game' && selectedGame ? (
               <article className="game-detail">
                 <div className="game-detail-hero">
-                  <img src={selectedGame.image} alt="" width="768" height="768" />
+                  <img src={selectedGame.image} alt="" width="512" height="512" decoding="async" />
                   <div className="game-detail-heading">
                     <span className="section-kicker">{t(selectedGame.category)}</span>
                     <h2 id="modal-title">{t(selectedGame.title)}</h2>

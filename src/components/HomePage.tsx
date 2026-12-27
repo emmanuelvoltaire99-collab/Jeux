@@ -57,8 +57,8 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
                 <img
                   src={game.image}
                   alt=""
-                  width="768"
-                  height="768"
+                  width="512"
+                  height="512"
                   loading="lazy"
                   decoding="async"
                 />

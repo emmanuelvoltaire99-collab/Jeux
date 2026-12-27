@@ -1,4 +1,3 @@
-import type { RealtimeChannel } from '@supabase/supabase-js'
 import { ensureAnonymousSession, getSupabaseClient } from './client'
 import type { RoomMemberRow, RoomRow } from './database.types'
 
@@ -38,32 +37,36 @@ export function isAdultConfirmationError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'PJ018'
 }
 
-async function loadRoom(roomId: string): Promise<RoomSnapshot> {
-  const supabase = getSupabaseClient()
-  const [roomResult, memberResult] = await Promise.all([
-    supabase
-      .from('rooms')
-      .select('id,host_id,name,visibility,status,max_players,game_ids,play_mode,is_adult,language,created_at,started_at,finished_at')
-      .eq('id', roomId)
-      .single(),
-    supabase
-      .from('room_members')
-      .select('id,room_id,user_id,nickname,avatar_key,status,joined_at,last_seen_at')
-      .eq('room_id', roomId)
-      .eq('status', 'active')
-      .order('joined_at'),
-  ])
+export interface RoomState {
+  version: string
+  /** `null` : rien n'a changé depuis l'empreinte connue. */
+  data: { snapshot: RoomSnapshot, sessionId: string | null } | null
+}
 
-  if (roomResult.error) throw roomResult.error
-  if (memberResult.error) throw memberResult.error
-  const { data: userData, error: userError } = await supabase.auth.getUser()
-  if (userError) throw userError
-  if (!userData.user) throw new Error('Ta session invitée a expiré.')
+/**
+ * Salle, membres actifs et partie en cours en un seul appel (`get_room_state`, lu avec les droits
+ * du joueur). Avec l'empreinte `known` de l'état déjà affiché, le serveur ne renvoie que
+ * l'empreinte si rien n'a changé. L'identifiant du joueur vient de la session locale.
+ */
+export async function loadRoomState(roomId: string, known: string | null = null): Promise<RoomState> {
+  const userId = await ensureAnonymousSession()
+  const { data, error } = await getSupabaseClient().rpc('get_room_state', { p_room_id: roomId, p_known: known ?? undefined })
+  if (error) throw error
+  const result = data as unknown as { v: string, data?: { room: RoomRow, members: RoomMemberRow[], session_id: string | null } }
+  if (!result.data) return { version: result.v, data: null }
   return {
-    room: roomResult.data,
-    members: memberResult.data,
-    currentUserId: userData.user.id,
+    version: result.v,
+    data: {
+      snapshot: { room: result.data.room, members: result.data.members, currentUserId: userId },
+      sessionId: result.data.session_id,
+    },
   }
+}
+
+async function loadRoom(roomId: string): Promise<RoomSnapshot> {
+  const state = await loadRoomState(roomId)
+  if (!state.data) throw new Error('Cette salle n’existe plus ou tu n’en fais plus partie.')
+  return state.data.snapshot
 }
 
 export async function createRoom(
@@ -154,59 +157,18 @@ export async function leaveRoom(roomId: string): Promise<void> {
   if (error) throw error
 }
 
-export async function refreshRoom(roomId: string): Promise<RoomSnapshot> {
-  return loadRoom(roomId)
-}
-
-/** Recharge une salle mémorisée ; `null` si elle n'existe plus ou si le joueur n'en fait plus partie. */
-export async function restoreRoom(roomId: string): Promise<RoomSnapshot | null> {
-  const userId = await ensureAnonymousSession()
-  const { data, error } = await getSupabaseClient()
-    .from('room_members')
-    .select('id')
-    .eq('room_id', roomId)
-    .eq('user_id', userId)
-    .eq('status', 'active')
-    .maybeSingle()
-  if (error) throw error
-  return data ? loadRoom(roomId) : null
-}
-
-export function subscribeToRoom(
-  roomId: string,
-  onChange: () => void,
-  onError: (message: string) => void,
-): () => void {
-  const supabase = getSupabaseClient()
-  const channel: RealtimeChannel = supabase
-    .channel(`room:${roomId}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` },
-      onChange,
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'room_members',
-        filter: `room_id=eq.${roomId}`,
-      },
-      onChange,
-    )
-    // Postgres n'est écouté qu'après ce message, parfois bien après SUBSCRIBED :
-    // on recharge alors l'état pour rattraper les changements manqués.
-    .on('system', {}, (message: { extension?: string, status?: string }) => {
-      if (message.extension === 'postgres_changes' && message.status === 'ok') onChange()
-    })
-    .subscribe((status) => {
-      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        onError('Connexion instable : la partie se met à jour un peu moins vite.')
-      }
-    })
-
-  return () => {
-    void supabase.removeChannel(channel)
+/**
+ * Recharge une salle mémorisée ; `null` si elle n'existe plus ou si le joueur n'en fait plus partie.
+ * Une coupure réseau lève une erreur : l'appelant peut alors afficher l'état gardé sur le téléphone.
+ */
+export async function restoreRoom(roomId: string): Promise<RoomState | null> {
+  try {
+    const state = await loadRoomState(roomId)
+    const userId = state.data?.snapshot.currentUserId
+    return state.data?.snapshot.members.some((member) => member.user_id === userId) ? state : null
+  } catch (error: unknown) {
+    const message = typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : ''
+    if (message.includes('n’existe plus')) return null
+    throw error
   }
 }

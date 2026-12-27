@@ -583,7 +583,6 @@ button.two-truths-statement:hover:not(:disabled) { border-color:var(--accent); }
 .action-toast button { display:grid; place-items:center; width:28px; height:28px; min-height:0; margin-left:4px; padding:0; border:0; border-radius:50%; color:inherit; background:rgba(255,255,255,.16); }
 @keyframes toast-in { from { opacity:0; transform:translate(-50%, 8px); } }
 @media (prefers-reduced-motion: reduce) { .action-toast { animation:none; } }
-.connection-banner { position:fixed; top:0; left:0; right:0; z-index:70; margin:0; padding:10px 16px; color:#f8f6f2; background:#8e2a45; font-size:14px; font-weight:600; text-align:center; }
 .in-person-tool { margin-top:12px; padding:14px 16px; border:1px dashed var(--lavender); border-radius:16px; background:var(--tint); }
 .in-person-tool > span { display:flex; align-items:center; gap:6px; }
 .in-person-tool small { color:var(--secondary); font-weight:500; }
@@ -648,3 +647,37 @@ button.two-truths-statement:hover:not(:disabled) { border-color:var(--accent); }
 .revealed-results .dlm-grid li { display:block; }
 .revealed-results .dlm-log { margin-top:10px; }
 .revealed-results .dlm-winner strong { text-align:left; }
+
+/* Lot 10 : réseau lent — indicateur de connexion discret, actions en attente */
+.top-actions { align-items:center; }
+.connection-status { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px; border:1px solid var(--border); border-radius:16px; color:var(--ink); background:var(--surface); font-size:12.5px; font-weight:700; white-space:nowrap; }
+.connection-status svg { flex:0 0 auto; }
+.connection-status.is-online svg { color:#3f8f6b; }
+.connection-status.is-slow { border-color:#d9b45a; }
+.connection-status.is-slow svg { color:#b07d12; }
+.connection-status.is-syncing svg { color:var(--lavender); animation:connection-spin 1s linear infinite; }
+.connection-status.is-reconnecting { border-color:var(--lavender); }
+.connection-status.is-reconnecting svg { color:var(--lavender); animation:connection-spin 1.6s linear infinite; }
+.connection-status.is-offline, .connection-status.is-pending { border-color:#c98aa3; color:#fff; background:#8e2a45; }
+.connection-count { min-width:18px; height:18px; display:grid; place-items:center; border-radius:9px; color:#8e2a45; background:#fff; font-size:11px; }
+@keyframes connection-spin { to { transform:rotate(360deg); } }
+@media (max-width:420px) {
+  /* Petit écran : l'icône suffit quand tout va bien ; le texte reste quand il faut agir. */
+  .connection-status.is-online, .connection-status.is-syncing { width:32px; padding:0; justify-content:center; }
+  .connection-status.is-online .connection-label, .connection-status.is-syncing .connection-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .connection-status { font-size:12px; padding:0 9px; }
+}
+.action-toast.is-pending { background:#5b4a73; }
+.pending-actions { display:grid; gap:10px; margin:0 auto 14px; max-width:960px; padding:12px 14px; border:1px solid var(--lavender); border-radius:16px; background:var(--surface); font-size:14px; }
+.pending-actions p { margin:0; display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.pending-failed { display:grid; gap:8px; padding-top:8px; border-top:1px solid var(--border); }
+.pending-failed > div { display:flex; flex-wrap:wrap; gap:8px; }
+@media (prefers-reduced-motion: reduce) { .connection-status svg { animation:none !important; } }
+/* Problème de connexion : la pastille reste visible en haut de l'écran, même en faisant défiler. */
+.connection-status.is-offline, .connection-status.is-pending, .connection-status.is-reconnecting { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:50%; z-index:65; transform:translateX(-50%); box-shadow:0 8px 24px rgba(20,14,32,.22); }
+.connection-status.is-reconnecting { background:var(--surface); }
+.pending-actions { position:sticky; top:calc(50px + env(safe-area-inset-top)); z-index:40; box-shadow:0 10px 28px rgba(20,14,32,.12); }
+.pending-actions p { display:block; }
+.pending-actions p svg { vertical-align:-3px; margin-right:4px; }
+.pending-failed:first-child { padding-top:0; border-top:0; }
+.action-toast svg { flex:0 0 auto; }

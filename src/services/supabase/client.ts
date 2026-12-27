@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
+import { backoff, networkConfig, recordRequestDuration } from '../connection'
 
 let client: SupabaseClient<Database> | undefined
 
@@ -21,9 +22,39 @@ export function getSupabaseClient(): SupabaseClient<Database> {
       persistSession: true,
       detectSessionInUrl: true,
     },
+    global: { fetch: patientFetch },
+    realtime: {
+      // En 2G, rejoindre un canal peut prendre plus de 10 s (valeur par défaut) : on attend 30 s.
+      timeout: 30_000,
+      heartbeatIntervalMs: 30_000,
+      // Reconnexion progressive avec une part de hasard : 30 téléphones ne reviennent pas tous ensemble.
+      reconnectAfterMs: (tries: number) => backoff(tries),
+    },
   })
 
   return client
+}
+
+/**
+ * Requête HTTP avec un délai maximal : sans lui, une requête perdue sur un réseau instable reste
+ * en attente pour toujours et bloque le bouton qui l'a lancée. Mesure aussi la durée des réponses.
+ */
+async function patientFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(new DOMException('Délai dépassé', 'TimeoutError')), networkConfig.requestTimeoutMs)
+  const outer = init.signal
+  if (outer) {
+    if (outer.aborted) controller.abort(outer.reason)
+    else outer.addEventListener('abort', () => controller.abort(outer.reason), { once: true })
+  }
+  const started = performance.now()
+  try {
+    const response = await fetch(input, { ...init, signal: controller.signal })
+    recordRequestDuration(performance.now() - started)
+    return response
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 let pendingSession: Promise<string> | undefined

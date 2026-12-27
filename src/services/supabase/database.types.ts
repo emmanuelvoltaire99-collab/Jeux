@@ -320,6 +320,14 @@ export interface Database {
         Args: { p_round_id: string, p_target_member_id: string, p_voter_ids: string[] }
         Returns: undefined
       }
+      get_game_state: {
+        Args: { p_session_id: string, p_known?: string }
+        Returns: Json
+      }
+      get_room_state: {
+        Args: { p_room_id: string, p_known?: string }
+        Returns: Json
+      }
       get_dlm_key: {
         Args: { p_round_id: string }
         Returns: Json

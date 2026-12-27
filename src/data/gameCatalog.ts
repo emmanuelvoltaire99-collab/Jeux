@@ -1,17 +1,30 @@
 
 import photoMysteryImage from '../assets/games/photo-mystere.webp'
+import photoMysteryThumb from '../assets/games/thumbs/photo-mystere.webp'
 import luckyWheelImage from '../assets/games/roue-surprises.webp'
+import luckyWheelThumb from '../assets/games/thumbs/roue-surprises.webp'
 import neverHaveIEverImage from '../assets/games/je-nai-jamais.webp'
+import neverHaveIEverThumb from '../assets/games/thumbs/je-nai-jamais.webp'
 import wordGuessImage from '../assets/games/devine-le-mot.webp'
+import wordGuessThumb from '../assets/games/thumbs/devine-le-mot.webp'
 import bestFriendsQuizImage from '../assets/games/connais-mieux.webp'
+import bestFriendsQuizThumb from '../assets/games/thumbs/connais-mieux.webp'
 import musicQuizImage from '../assets/games/devine-chanson.webp'
+import musicQuizThumb from '../assets/games/thumbs/devine-chanson.webp'
 import mostLikelyImage from '../assets/games/plus-susceptible.webp'
+import mostLikelyThumb from '../assets/games/thumbs/plus-susceptible.webp'
 import truthOrDareImage from '../assets/games/action-verite.webp'
+import truthOrDareThumb from '../assets/games/thumbs/action-verite.webp'
 import impostorImage from '../assets/games/imposteur.webp'
+import impostorThumb from '../assets/games/thumbs/imposteur.webp'
 import killerImage from '../assets/games/killer.webp'
+import killerThumb from '../assets/games/thumbs/killer.webp'
 import twoTruthsImage from '../assets/games/deux-verites.webp'
+import twoTruthsThumb from '../assets/games/thumbs/deux-verites.webp'
 import werewolfImage from '../assets/games/loup.webp'
+import werewolfThumb from '../assets/games/thumbs/loup.webp'
 import dansLeMilleImage from '../assets/games/dans-le-mille.webp'
+import dansLeMilleThumb from '../assets/games/thumbs/dans-le-mille.webp'
 import type { Message } from '../i18n'
 
 export type GameDefinition = {
@@ -19,6 +32,8 @@ export type GameDefinition = {
   title: Message
   category: Message
   image: string
+  /** Vignette 128 px pour les petites icônes (listes, programme, salle d'attente). */
+  thumb: string
   /** Une phrase courte pour l'accueil. */
   tagline: Message
   description: Message
@@ -35,6 +50,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Photo Mystère',
     category: 'Devine',
     image: photoMysteryImage,
+    thumb: photoMysteryThumb,
     tagline: 'Une image se dévoile peu à peu. Qui la reconnaîtra ?',
     description: 'Une image, plusieurs hypothèses et un mystère à résoudre. Saurez-vous découvrir ce qui se cache derrière la photo ?',
     objective: 'Identifier correctement le sujet de la photo présentée.',
@@ -60,6 +76,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'La Roue',
     category: 'Surprise',
     image: luckyWheelImage,
+    thumb: luckyWheelThumb,
     tagline: 'Action, vérité, duel… la roue décide pour vous.',
     description: 'Laissez le hasard décider ! Action, vérité, imitation, duel… découvrez ce que la roue réserve au joueur désigné.',
     objective: 'Participer au défi déterminé par la roue.',
@@ -86,6 +103,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Je n’ai jamais',
     category: 'Révèle',
     image: neverHaveIEverImage,
+    thumb: neverHaveIEverThumb,
     tagline: 'Répondez en secret, découvrez tout en même temps.',
     description: 'Des affirmations inattendues révèlent les expériences et les anecdotes de votre groupe.',
     objective: 'Partager ses expériences à travers des affirmations.',
@@ -111,6 +129,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Devine le mot',
     category: 'Équipe',
     image: wordGuessImage,
+    thumb: wordGuessThumb,
     tagline: 'Un mot secret, un présentateur et des indices.',
     description: 'Faites deviner un mot secret sans le prononcer. Votre imagination et votre sens de la description feront la différence.',
     objective: 'Faire découvrir le mot secret aux autres participants.',
@@ -137,6 +156,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Qui connaît mieux qui\u00a0?',
     category: 'Connaissance',
     image: bestFriendsQuizImage,
+    thumb: bestFriendsQuizThumb,
     tagline: 'Devinez ce que répond vraiment un ami.',
     description: 'Vos amis connaissent-ils vraiment vos goûts, vos habitudes et vos petites manies ? C’est le moment de le découvrir.',
     objective: 'Deviner les réponses d’un autre participant.',
@@ -162,6 +182,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Devine la chanson',
     category: 'Musique',
     image: musicQuizImage,
+    thumb: musicQuizThumb,
     tagline: 'Des tubes du Cameroun, d’Afrique et du monde à deviner.',
     description: 'Des indices de plus en plus précis, et un tube camerounais, africain ou mondial à retrouver. Qui trouvera en premier ?',
     objective: 'Retrouver le titre d’une chanson avec le moins d’indices possible.',
@@ -187,6 +208,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Le plus susceptible',
     category: 'Vote',
     image: mostLikelyImage,
+    thumb: mostLikelyThumb,
     tagline: 'Votez en secret pour la personne idéale.',
     description: 'Qui serait capable de faire ceci dans votre groupe ? Votez et découvrez ce que vos amis pensent vraiment !',
     objective: 'Désigner le participant correspondant le mieux à une affirmation.',
@@ -212,6 +234,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Action ou Vérité',
     category: 'Défi',
     image: truthOrDareImage,
+    thumb: truthOrDareThumb,
     tagline: 'Une question ou un défi : à toi de choisir.',
     description: 'Une question à laquelle répondre ou un défi à relever : choisissez votre camp et préparez-vous à surprendre vos amis.',
     objective: 'Répondre honnêtement ou réaliser un défi.',
@@ -237,6 +260,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Imposteur',
     category: 'Bluff',
     image: impostorImage,
+    thumb: impostorThumb,
     tagline: 'Tout le monde a le mot… sauf l’imposteur.',
     description: 'Un mot secret pour tous, sauf pour un imposteur qui doit faire semblant. Trouvez qui bluffe avant qu’il ne devine le mot.',
     objective: 'Démasquer l’imposteur, ou, si c’est toi, passer inaperçu.',
@@ -262,6 +286,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Le Killer',
     category: 'Mission secrète',
     image: killerImage,
+    thumb: killerThumb,
     tagline: 'Une cible, une mission, et personne ne doit se douter de rien.',
     description: 'Chacun reçoit en secret une cible et une mission amusante. Remplis la tienne sans te faire repérer, et méfie-toi de tout le monde.',
     objective: 'Être le dernier joueur encore en jeu.',
@@ -287,6 +312,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Deux vérités et un mensonge',
     category: 'Bluff',
     image: twoTruthsImage,
+    thumb: twoTruthsThumb,
     tagline: 'Deux affirmations vraies, une fausse : saurez-vous laquelle ?',
     description: 'À tour de rôle, chacun raconte trois choses sur lui, dont une inventée. Les autres doivent débusquer le mensonge.',
     objective: 'Trouver le mensonge, ou bluffer assez bien pour tromper tout le monde.',
@@ -312,6 +338,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'Le Loup',
     category: 'Rôles secrets',
     image: werewolfImage,
+    thumb: werewolfThumb,
     tagline: 'La nuit, les loups attaquent. Le jour, le village les démasque.',
     description: 'Loups-garous, voyante, sorcière et villageois : chacun reçoit un rôle secret. Débattez, bluffez et votez pour sauver le village.',
     objective: 'Village : éliminer tous les loups. Loups : devenir aussi nombreux que les villageois.',
@@ -337,6 +364,7 @@ export const gameCatalog: GameDefinition[] = [
     title: 'DANS LE MILLE',
     category: 'Équipes',
     image: dansLeMilleImage,
+    thumb: dansLeMilleThumb,
     tagline: 'Un mot, un nombre, et toute l’équipe vise juste.',
     description: 'Deux équipes, une grille de vingt images et deux maîtres du jeu qui savent tout. Un seul mot pour guider son équipe… sans tomber sur l’image piégée.',
     objective: 'Retrouver toutes les images de son équipe avant l’équipe adverse.',

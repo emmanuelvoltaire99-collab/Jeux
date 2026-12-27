@@ -18,11 +18,21 @@ function NextHint({ roundId, at, onRefresh }: { roundId: string, at: string, onR
     const ask = () => runRoundAction('reveal_word_hint', roundId).catch(() => undefined)
     // Décalage aléatoire : à 30 joueurs, un seul appel suffit le plus souvent.
     const first = window.setTimeout(() => void ask(), 100 + Math.random() * 500)
-    // Toujours rien : le temps réel a pu manquer l'indice, on recharge la manche.
-    const retry = window.setInterval(() => void ask().then(onRefresh), 2000)
+    // Toujours rien : le temps réel a pu manquer l'indice, on recharge la manche,
+    // de plus en plus espacé (2 s, 4 s, 8 s… jusqu'à 30 s) pour ménager les réseaux lents.
+    let retry: number | undefined
+    let wait = 2000
+    const again = () => {
+      retry = window.setTimeout(() => {
+        void ask().then(onRefresh)
+        wait = Math.min(wait * 2, 30_000)
+        again()
+      }, wait)
+    }
+    again()
     return () => {
       window.clearTimeout(first)
-      window.clearInterval(retry)
+      window.clearTimeout(retry)
     }
   }, [isDue, roundId, onRefresh])
 

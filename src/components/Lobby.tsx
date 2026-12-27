@@ -78,7 +78,7 @@ export function Lobby(props: LobbyProps) {
             {props.snapshot.room.game_ids.map((gameId) => {
               const game = gameCatalog.find((item) => item.id === gameId)
               const title = game ? t(game.title) : gameId
-              return <button key={gameId} type="button" aria-label={t('Règles de {name}', { name: title })} onClick={() => props.onShowRules(gameId)}>{game && <img src={game.image} alt="" width="768" height="768" />}{title}</button>
+              return <button key={gameId} type="button" aria-label={t('Règles de {name}', { name: title })} onClick={() => props.onShowRules(gameId)}>{game && <img src={game.thumb} alt="" width="128" height="128" loading="lazy" decoding="async" />}{title}</button>
             })}
           </div>
         </div>
