@@ -34,8 +34,8 @@ export async function loadEnglish(): Promise<void> {
 function applyToDocument() {
   document.documentElement.lang = language
   document.title = language === 'fr'
-    ? 'PYJAMA PARTY — Jeux multijoueurs pour vos soirées'
-    : 'PYJAMA PARTY — Multiplayer party games for your nights in'
+    ? 'PYJAMA PARTY — Jeux d’ambiance pour vos soirées entre amis'
+    : 'PYJAMA PARTY — Party games to play with friends'
 }
 applyToDocument()
 

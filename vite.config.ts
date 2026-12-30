@@ -21,7 +21,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html}'],
         globIgnores: ['**/en-*.js'],
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/google[\w]+\.html$/],
+        navigateFallbackDenylist: [/^\/google[\w]+\.html$/, /\.(xml|txt|jpg)$/],
         runtimeCaching: [
           {
             // Images des jeux et icônes : téléchargées une fois, à la demande, puis lues localement.
