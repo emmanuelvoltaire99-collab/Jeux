@@ -41,7 +41,7 @@ export function Hero({ activeRoomName, onCreate, onJoin, onReturnToRoom }: HeroP
       </div>
 
       <div className="hero-copy">
-        <h1>Play together.<br /><em>Laugh together.</em></h1>
+        <h1>{t('Jouez ensemble.')}<br /><em>{t('Riez ensemble.')}</em></h1>
         <p>{t('{count} jeux pour animer la soirée, dans la même pièce ou chacun chez soi. De 2 à 30 joueurs, directement sur vos téléphones.', { count: gameCatalog.length })}</p>
         {activeRoomName ? (
           <button className="primary-button" type="button" onClick={onReturnToRoom}><ArrowRight size={20} /> {t('Revenir dans « {room} »', { room: activeRoomName })}</button>

@@ -160,7 +160,7 @@ export function GameSetup({ game: selected, memberCount, isAdult, isOnline = fal
           )}
           {selected.game_id === 'dans-le-mille' && (
             <p className="role-note">{memberCount < 4
-              ? t('Il faut au moins 4 joueurs pour DANS LE MILLE.')
+              ? t('Il faut au moins 4 joueurs pour Dans le mille.')
               : t('Équipes et maîtres du jeu sont tirés au sort à chaque manche ; une manche dure jusqu’à la victoire d’une équipe.')}</p>
           )}
           {selected.game_id === 'werewolf' && (

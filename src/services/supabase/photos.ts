@@ -59,7 +59,7 @@ function photoPath(roomId: string, roundId: string, stage: number): string {
 
 export async function sendPhoto(roomId: string, roundId: string, image: Blob, answer: string): Promise<void> {
   const stages = await renderStages(image)
-  const supabase = getSupabaseClient()
+  const supabase = await getSupabaseClient()
   await Promise.all(stages.map(async (blob, stage) => {
     const { error } = await supabase.storage.from(bucket)
       .upload(photoPath(roomId, roundId, stage), blob, { contentType: 'image/jpeg', upsert: true })
@@ -70,13 +70,13 @@ export async function sendPhoto(roomId: string, roundId: string, image: Blob, an
 }
 
 export async function downloadPhoto(roomId: string, roundId: string, stage: number): Promise<Blob> {
-  const { data, error } = await getSupabaseClient().storage.from(bucket).download(photoPath(roomId, roundId, stage))
+  const { data, error } = await (await getSupabaseClient()).storage.from(bucket).download(photoPath(roomId, roundId, stage))
   if (error) throw error
   return data
 }
 
 export async function deletePhotos(roomId: string, roundIds: string[]): Promise<void> {
   const paths = roundIds.flatMap((roundId) => stageSizes.map((_, stage) => photoPath(roomId, roundId, stage)))
-  const { error } = await getSupabaseClient().storage.from(bucket).remove(paths)
+  const { error } = await (await getSupabaseClient()).storage.from(bucket).remove(paths)
   if (error) throw error
 }

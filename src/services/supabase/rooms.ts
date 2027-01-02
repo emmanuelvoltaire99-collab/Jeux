@@ -50,7 +50,7 @@ export interface RoomState {
  */
 export async function loadRoomState(roomId: string, known: string | null = null): Promise<RoomState> {
   const userId = await ensureAnonymousSession()
-  const { data, error } = await getSupabaseClient().rpc('get_room_state', { p_room_id: roomId, p_known: known ?? undefined })
+  const { data, error } = await (await getSupabaseClient()).rpc('get_room_state', { p_room_id: roomId, p_known: known ?? undefined })
   if (error) throw error
   const result = data as unknown as { v: string, data?: { room: RoomRow, members: RoomMemberRow[], session_id: string | null } }
   if (!result.data) return { version: result.v, data: null }
@@ -73,7 +73,7 @@ export async function createRoom(
   input: CreateRoomInput,
 ): Promise<{ snapshot: RoomSnapshot; joinCode: string }> {
   await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
+  const supabase = await getSupabaseClient()
   const { data, error } = await supabase.rpc('create_room', {
     p_name: input.name.trim(),
     p_visibility: input.visibility,
@@ -102,7 +102,7 @@ export async function joinRoomByCode(
   isAdultConfirmed: boolean,
 ): Promise<RoomSnapshot> {
   await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
+  const supabase = await getSupabaseClient()
   const { data: roomId, error } = await supabase.rpc('join_room_by_code', {
     p_code: code.trim().toUpperCase(),
     p_nickname: nickname.trim(),
@@ -123,7 +123,7 @@ export async function joinPublicRoom(
   isAdultConfirmed: boolean,
 ): Promise<RoomSnapshot> {
   await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
+  const supabase = await getSupabaseClient()
   const { data: joinedRoomId, error } = await supabase.rpc('join_public_room', {
     p_room_id: roomId,
     p_nickname: nickname.trim(),
@@ -137,7 +137,7 @@ export async function joinPublicRoom(
 
 export async function listPublicRooms(): Promise<PublicRoom[]> {
   await ensureAnonymousSession()
-  const supabase = getSupabaseClient()
+  const supabase = await getSupabaseClient()
   const { data, error } = await supabase.rpc('list_public_rooms')
   if (error) throw error
   return data
@@ -146,13 +146,13 @@ export async function listPublicRooms(): Promise<PublicRoom[]> {
 /** Code d'invitation de la salle, lisible par ses membres (hôte et participants). */
 export async function getRoomJoinCode(roomId: string): Promise<string | null> {
   await ensureAnonymousSession()
-  const { data, error } = await getSupabaseClient().rpc('get_room_join_code', { p_room_id: roomId })
+  const { data, error } = await (await getSupabaseClient()).rpc('get_room_join_code', { p_room_id: roomId })
   if (error) throw error
   return data
 }
 
 export async function leaveRoom(roomId: string): Promise<void> {
-  const supabase = getSupabaseClient()
+  const supabase = await getSupabaseClient()
   const { error } = await supabase.rpc('leave_room', { p_room_id: roomId })
   if (error) throw error
 }

@@ -36,13 +36,13 @@ type GameFunction = 'get_my_killer_card' | 'cancel_killer_claim' | 'change_kille
   | 'quit_killer' | 'stop_killer' | 'get_killer_admin' | 'get_killer_results'
 
 async function callGame(name: GameFunction, gameId: string): Promise<unknown> {
-  const { data, error } = await getSupabaseClient().rpc(name, { p_session_game_id: gameId })
+  const { data, error } = await (await getSupabaseClient()).rpc(name, { p_session_game_id: gameId })
   if (error) throw error
   return data
 }
 
 async function callClaim(name: 'answer_killer_claim' | 'resolve_killer_claim', claimId: string, accept: boolean): Promise<void> {
-  const { error } = await getSupabaseClient().rpc(name, { p_claim_id: claimId, p_accept: accept })
+  const { error } = await (await getSupabaseClient()).rpc(name, { p_claim_id: claimId, p_accept: accept })
   if (error) throw error
 }
 
@@ -51,7 +51,7 @@ export const getKillerReviews = async (gameId: string) => await callGame('get_ki
 export const getKillerResults = async (gameId: string) => await callGame('get_killer_results', gameId) as KillerResults
 /** Réclame l'élimination de sa cible en racontant comment, et où, la mission a été réussie. */
 export async function claimKillerKill(gameId: string, how: string, channel: KillerChannel): Promise<void> {
-  const { error } = await getSupabaseClient().rpc('claim_killer_kill', { p_session_game_id: gameId, p_how: how, p_channel: channel })
+  const { error } = await (await getSupabaseClient()).rpc('claim_killer_kill', { p_session_game_id: gameId, p_how: how, p_channel: channel })
   if (error) throw error
 }
 export const cancelKillerClaim = (gameId: string) => callGame('cancel_killer_claim', gameId)

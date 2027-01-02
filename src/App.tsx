@@ -135,7 +135,6 @@ function App() {
   const [roomSnapshot, setRoomSnapshot] = useState<RoomSnapshot | null>(null)
   const [joinCode, setJoinCode] = useState<string | null>(null)
   const [publicRooms, setPublicRooms] = useState<PublicRoom[]>([])
-  const [publicRoomsError, setPublicRoomsError] = useState('')
   const [isStartingRoom, setIsStartingRoom] = useState(false)
   const [selectedGame, setSelectedGame] = useState<GameDefinition | null>(null)
   const [sessionId, setSessionId] = useState<string | null>(null)
@@ -147,19 +146,17 @@ function App() {
     document.documentElement.dataset.theme = theme
   }, [theme])
 
-  // Les parties publiques sont relues à chaque retour sur l'accueil.
+  // Les parties publiques sont relues à chaque retour sur l'accueil. En cas d'échec, la section
+  // reste simplement cachée (elle n'apparaît que s'il y a au moins une partie ouverte).
   useEffect(() => {
     if (route !== 'home') return
     let active = true
     void listPublicRooms()
       .then((rooms) => {
-        if (active) {
-          setPublicRooms(rooms)
-          setPublicRoomsError('')
-        }
+        if (active) setPublicRooms(rooms)
       })
-      .catch((error: unknown) => {
-        if (active) setPublicRoomsError(getErrorMessage(error))
+      .catch(() => {
+        if (active) setPublicRooms([])
       })
 
     return () => {
@@ -630,7 +627,6 @@ function App() {
             activeRoomName={roomSnapshot?.room.name ?? null}
             error={translate(homeError)}
             publicRooms={publicRooms}
-            publicRoomsError={translate(publicRoomsError)}
             onCreate={(mode) => {
               setPlayMode(mode ?? null)
               openModal('create')
@@ -659,7 +655,7 @@ function App() {
 
       {route === 'room' && roomSnapshot && roomSnapshot.room.status !== 'finished' && <RoomChat key={roomSnapshot.room.id} room={roomSnapshot} />}
 
-      <footer className="footer"><Brand /><p>Play together. Laugh together.</p></footer>
+      <footer className="footer"><Brand /><p>{t('Jouez ensemble.')} {t('Riez ensemble.')}</p></footer>
 
       <nav className="mobile-nav" aria-label={t('Navigation mobile')}>
         <button className={route === 'home' ? 'active' : undefined} type="button" onClick={showHome}><House size={20} /><span>{t('Accueil')}</span></button>

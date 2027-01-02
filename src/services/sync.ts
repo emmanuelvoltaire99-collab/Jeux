@@ -1,4 +1,4 @@
-import type { RealtimeChannel } from '@supabase/supabase-js'
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import { backoff, getConnection, networkConfig, onConnectionChange, updateConnection } from './connection'
 import { getSupabaseClient } from './supabase/client'
 
@@ -18,7 +18,8 @@ function scopeOf(table: unknown): SignalScope {
  * (2 s à 60 s, avec une part de hasard) ; la relecture de secours garde l'écran à jour entre-temps.
  */
 export function openRoomSignals(roomId: string, onSignal: (scope: SignalScope) => void): () => void {
-  const supabase = getSupabaseClient()
+  // Le client est chargé à la demande : il est gardé ici une fois prêt, pour fermer le canal.
+  let supabase: SupabaseClient | undefined
   let channel: RealtimeChannel | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let attempt = 0
@@ -26,10 +27,12 @@ export function openRoomSignals(roomId: string, onSignal: (scope: SignalScope) =
 
   const connect = () => {
     updateConnection({ realtime: 'connecting' })
-    // Le canal privé exige le jeton de la session : on le transmet avant de s'abonner.
-    void supabase.realtime.setAuth().then(() => {
+    void getSupabaseClient().then(async (ready) => {
+      supabase = ready
+      // Le canal privé exige le jeton de la session : on le transmet avant de s'abonner.
+      await ready.realtime.setAuth()
       if (stopped) return
-      const current = supabase
+      const current = ready
         .channel(`pyjama-game:${roomId}`, { config: { private: true } })
         .on('broadcast', { event: 'change' }, (message: { payload?: { table?: unknown } }) => onSignal(scopeOf(message.payload?.table)))
       channel = current
@@ -45,7 +48,7 @@ export function openRoomSignals(roomId: string, onSignal: (scope: SignalScope) =
           updateConnection({ realtime: 'down' })
           // Un canal refusé qui réessaie sans fin ralentit la connexion : on le ferme et on retente.
           channel = undefined
-          void supabase.removeChannel(current)
+          void ready.removeChannel(current)
           if (!stopped) retry = setTimeout(connect, backoff(attempt++))
         }
       })
@@ -70,7 +73,7 @@ export function openRoomSignals(roomId: string, onSignal: (scope: SignalScope) =
     clearTimeout(retry)
     window.removeEventListener('online', reconnectNow)
     updateConnection({ realtime: 'idle' })
-    if (channel) {
+    if (channel && supabase) {
       const current = channel
       channel = undefined
       void supabase.removeChannel(current)

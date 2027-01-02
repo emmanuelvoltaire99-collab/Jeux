@@ -1,10 +1,11 @@
-import { ArrowRight, UsersRound } from 'lucide-react'
+import { ArrowRight, Clock, UsersRound } from 'lucide-react'
 import togetherImage from '../assets/games/connais-mieux.webp'
 import remoteImage from '../assets/games/devine-chanson.webp'
 import { gameCatalog } from '../data/gameCatalog'
 import type { PublicRoom } from '../services/supabase/rooms'
 import type { RoomRow } from '../services/supabase/database.types'
 import { Hero } from './Hero'
+import { HomeShortcuts } from './HomeShortcuts'
 import { RoomBadges } from './RoomBadges'
 import { t, type Message } from '../i18n'
 
@@ -13,7 +14,6 @@ type HomePageProps = {
   activeRoomName: string | null
   error: string
   publicRooms: PublicRoom[]
-  publicRoomsError: string
   onCreate: (playMode?: RoomRow['play_mode']) => void
   onJoin: (code: string) => void
   onJoinPublicRoom: (room: PublicRoom) => void
@@ -27,15 +27,22 @@ const howItWorks: { title: Message, text: Message }[] = [
   { title: 'Laissez-vous guider', text: 'Un bandeau indique à chacun quoi faire, à chaque étape.' },
 ]
 
-export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError, onCreate, onJoin, onJoinPublicRoom, onReturnToRoom, onShowRules }: HomePageProps) {
+export function HomePage({ activeRoomName, error, publicRooms, onCreate, onJoin, onJoinPublicRoom, onReturnToRoom, onShowRules }: HomePageProps) {
   return (
     <>
       <Hero activeRoomName={activeRoomName} onCreate={() => onCreate()} onJoin={onJoin} onReturnToRoom={onReturnToRoom} />
 
       {error && <p className="room-message" role="alert">{error}</p>}
 
+      <HomeShortcuts items={[
+        ...(activeRoomName === null ? [{ id: 'comment', label: t('Comment ça marche') }] : []),
+        ...(publicRooms.length > 0 ? [{ id: 'parties', label: t('Parties ouvertes'), count: publicRooms.length }] : []),
+        { id: 'games', label: t('Les jeux') },
+        ...(activeRoomName === null ? [{ id: 'modes', label: t('Sur place ou à distance') }] : []),
+      ]} />
+
       {activeRoomName === null && (
-        <section className="how-section" aria-labelledby="how-title">
+        <section className="how-section home-anchor" id="comment" aria-labelledby="how-title">
           <h2 id="how-title">{t('Comment ça marche')}</h2>
           <ol>
             {howItWorks.map((step) => (
@@ -48,7 +55,35 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
         </section>
       )}
 
-      <section className="games-section" id="games" aria-labelledby="games-title">
+      {/* Affichée seulement s'il y a au moins une partie ouverte : une section vide n'aide personne. */}
+      {publicRooms.length > 0 && (
+        <section className="public-section home-anchor" id="parties" aria-labelledby="public-title">
+          <h2 id="public-title">{t('Parties publiques ouvertes')}</h2>
+          <div className="public-room-list">
+            {publicRooms.map((room) => (
+              <article className="public-room-card" key={room.id}>
+                <div className="empty-icon"><UsersRound size={22} /></div>
+                <div className="public-room-info">
+                  <h3>{room.name}</h3>
+                  <p>{t('Avec {host} · {count}/{max} joueurs', { host: room.host_nickname, count: room.member_count, max: room.max_players })}</p>
+                  {room.status !== 'waiting' && <p className="public-room-running">{t('Partie en cours : tu joueras dès la manche suivante.')}</p>}
+                  <RoomBadges room={room} />
+                </div>
+                <button
+                  className="join-public-button"
+                  type="button"
+                  disabled={activeRoomName !== null || room.member_count >= room.max_players}
+                  onClick={() => onJoinPublicRoom(room)}
+                >
+                  {room.member_count >= room.max_players ? t('Complète') : t('Rejoindre')}
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="games-section home-anchor" id="games" aria-labelledby="games-title">
         <h2 id="games-title">{t('Des jeux pour ta soirée')}</h2>
         <div className="games-grid">
           {gameCatalog.map((game) => (
@@ -66,6 +101,10 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
               <div className="game-meta">
                 <span>{t(game.category)}</span>
                 <h3>{t(game.title)}</h3>
+                <p className="game-facts">
+                  <span><UsersRound size={14} aria-hidden="true" /> {t(game.players)}</span>
+                  {game.duration && <span><Clock size={14} aria-hidden="true" /> {t(game.duration)}</span>}
+                </p>
                 <p>{t(game.tagline)}</p>
               </div>
             </button>
@@ -74,7 +113,7 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
       </section>
 
       {activeRoomName === null && (
-        <section className="modes-section" aria-labelledby="modes-title">
+        <section className="modes-section home-anchor" id="modes" aria-labelledby="modes-title">
           <h2 id="modes-title">{t('Ensemble, où que vous soyez')}</h2>
           <div className="modes-grid">
             <article className="mode-panel is-together">
@@ -98,42 +137,6 @@ export function HomePage({ activeRoomName, error, publicRooms, publicRoomsError,
         </section>
       )}
 
-      <section className="public-section" aria-labelledby="public-title">
-        <h2 id="public-title">{t('Parties publiques ouvertes')}</h2>
-        {publicRoomsError ? (
-          <div className="public-empty public-error" role="status">
-            <div className="empty-icon"><UsersRound size={23} /></div>
-            <div><h3>{t('Les parties publiques ne sont pas disponibles')}</h3><p>{publicRoomsError}</p></div>
-          </div>
-        ) : publicRooms.length === 0 ? (
-          <div className="public-empty">
-            <div className="empty-icon"><UsersRound size={23} /></div>
-            <div><h3>{t('Aucune partie publique pour le moment')}</h3><p>{t('Les parties apparaîtront ici dès qu’elles seront ouvertes.')}</p></div>
-          </div>
-        ) : (
-          <div className="public-room-list">
-            {publicRooms.map((room) => (
-              <article className="public-room-card" key={room.id}>
-                <div className="empty-icon"><UsersRound size={22} /></div>
-                <div className="public-room-info">
-                  <h3>{room.name}</h3>
-                  <p>{t('Avec {host} · {count}/{max} joueurs', { host: room.host_nickname, count: room.member_count, max: room.max_players })}</p>
-                  {room.status !== 'waiting' && <p className="public-room-running">{t('Partie en cours : tu joueras dès la manche suivante.')}</p>}
-                  <RoomBadges room={room} />
-                </div>
-                <button
-                  className="join-public-button"
-                  type="button"
-                  disabled={activeRoomName !== null || room.member_count >= room.max_players}
-                  onClick={() => onJoinPublicRoom(room)}
-                >
-                  {room.member_count >= room.max_players ? t('Complète') : t('Rejoindre')}
-                </button>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
     </>
   )
 }

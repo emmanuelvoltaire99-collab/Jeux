@@ -1,12 +1,24 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from './database.types'
 import { backoff, networkConfig, recordRequestDuration } from '../connection'
 
-let client: SupabaseClient<Database> | undefined
+let client: Promise<SupabaseClient<Database>> | undefined
 
-export function getSupabaseClient(): SupabaseClient<Database> {
-  if (client) return client
+/**
+ * Le client Supabase (environ 210 Ko, 50 Ko compressés) est téléchargé à la première demande, et non
+ * avec l'accueil : la page s'affiche sans l'attendre. Il est demandé dès l'affichage de l'accueil
+ * (parties publiques), donc prêt quand le joueur crée ou rejoint une partie. Si le téléchargement
+ * échoue (réseau coupé), la demande suivante le relance.
+ */
+export function getSupabaseClient(): Promise<SupabaseClient<Database>> {
+  client ??= createSupabaseClient().catch((error: unknown) => {
+    client = undefined
+    throw error
+  })
+  return client
+}
 
+async function createSupabaseClient(): Promise<SupabaseClient<Database>> {
   const url = import.meta.env.VITE_SUPABASE_URL
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 
@@ -16,7 +28,8 @@ export function getSupabaseClient(): SupabaseClient<Database> {
     )
   }
 
-  client = createClient<Database>(url, key, {
+  const { createClient } = await import('@supabase/supabase-js')
+  return createClient<Database>(url, key, {
     auth: {
       autoRefreshToken: true,
       persistSession: true,
@@ -31,8 +44,6 @@ export function getSupabaseClient(): SupabaseClient<Database> {
       reconnectAfterMs: (tries: number) => backoff(tries),
     },
   })
-
-  return client
 }
 
 /**
@@ -68,7 +79,7 @@ export function ensureAnonymousSession(): Promise<string> {
 }
 
 async function openAnonymousSession(): Promise<string> {
-  const supabase = getSupabaseClient()
+  const supabase = await getSupabaseClient()
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
 
   if (sessionError) throw sessionError

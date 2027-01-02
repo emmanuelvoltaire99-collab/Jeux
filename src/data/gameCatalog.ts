@@ -42,6 +42,8 @@ export type GameDefinition = {
   howToPlay: Message[]
   mechanics: string[]
   players: Message
+  /** Durée indicative d'une partie (ex. « 10 à 20 min »). `null` tant qu'elle n'est pas renseignée : rien ne s'affiche. */
+  duration: Message | null
 }
 
 export const gameCatalog: GameDefinition[] = [
@@ -70,6 +72,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['image', 'progressive-reveal', 'private-answers', 'hints'],
     players: '2 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'lucky-wheel',
@@ -97,6 +100,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['random-wheel', 'challenge-selection', 'pass-option'],
     players: '2 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'never-have-i-ever',
@@ -123,6 +127,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['prompt', 'private-choice', 'simultaneous-reveal'],
     players: '2 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'word-guess',
@@ -150,6 +155,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['secret-word', 'presenter-rotation', 'private-guesses'],
     players: '2 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'best-friends-quiz',
@@ -176,6 +182,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['target-player', 'private-answer', 'private-guesses', 'reveal'],
     players: '2 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'music-quiz',
@@ -202,6 +209,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['progressive-hints', 'synchronized-audio', 'private-answers', 'reveal'],
     players: '2 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'most-likely',
@@ -228,6 +236,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['prompt', 'secret-voting', 'no-self-vote', 'simultaneous-reveal'],
     players: '2 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'truth-or-dare',
@@ -254,6 +263,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['player-selection', 'choice', 'challenge', 'pass-option'],
     players: '2 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'impostor',
@@ -280,6 +290,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['secret-roles', 'turn-order', 'secret-vote', 'last-chance'],
     players: '3 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'killer',
@@ -306,6 +317,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['secret-roles', 'missions', 'confirmation', 'continuous'],
     players: '3 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'two-truths-one-lie',
@@ -332,6 +344,7 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['player-selection', 'writing', 'secret-vote', 'pass-option'],
     players: '2 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'werewolf',
@@ -358,10 +371,11 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['secret-roles', 'night-actions', 'secret-vote', 'auto-moderator'],
     players: '6 à 30 joueurs',
+    duration: null,
   },
   {
     id: 'dans-le-mille',
-    title: 'DANS LE MILLE',
+    title: 'Dans le mille',
     category: 'Équipes',
     image: dansLeMilleImage,
     thumb: dansLeMilleThumb,
@@ -385,5 +399,6 @@ export const gameCatalog: GameDefinition[] = [
     ],
     mechanics: ['teams', 'image-grid', 'secret-key', 'clues'],
     players: '4 à 30 joueurs',
+    duration: null,
   },
 ]

@@ -75,6 +75,10 @@ main section > h2 { margin:0 0 26px; color:var(--ink); font:500 36px/1.15 Georgi
 .game-meta span { color:var(--accent); font-size:13px; font-weight:650; }
 .game-meta h3 { margin:3px 0 0; font:500 21px/1.2 Georgia, serif; text-wrap:balance; }
 .game-meta p { margin:7px 0 0; color:var(--secondary); font-size:14px; line-height:1.5; }
+/* Joueurs et durée : visibles d'un coup d'œil, avant l'accroche. Couleurs de la charte (--ink). */
+.game-meta .game-facts { display:flex; flex-wrap:wrap; gap:4px 12px; margin:6px 0 0; overflow:visible; -webkit-line-clamp:none; line-clamp:none; color:var(--ink); font-size:13px; font-weight:650; line-height:1.35; }
+.game-meta .game-facts span { display:inline-flex; align-items:center; gap:5px; color:var(--ink); font-size:13px; }
+.game-meta .game-facts svg { flex:0 0 auto; color:var(--accent); }
 
 .modes-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
 .mode-panel { display:grid; grid-template-columns:1.15fr 1fr; align-items:center; gap:10px; padding:34px 18px 34px 34px; border-radius:28px; color:#292238; }
@@ -321,7 +325,8 @@ main section > h2 { margin:0 0 26px; color:var(--ink); font:500 36px/1.15 Georgi
   .game-card:nth-child(4n+3) { --art:#f0dce4; }
   .game-meta { padding-top:11px; }
   .game-meta h3 { font-size:18px; }
-  .game-meta p { display:none; }
+  /* Sur téléphone, l’accroche reste visible (c’est elle qui explique le jeu), limitée à trois lignes. */
+  .game-meta p { display:-webkit-box; margin-top:5px; font-size:13.5px; line-height:1.4; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; }
   .mode-panel { grid-template-columns:1.5fr 1fr; padding:24px 12px 24px 22px; border-radius:24px; }
   .mode-panel h3 { font-size:23px; }
   .mode-panel p { margin:9px 0 18px; font-size:14px; }
@@ -681,3 +686,21 @@ button.two-truths-statement:hover:not(:disabled) { border-color:var(--accent); }
 .pending-actions p svg { vertical-align:-3px; margin-right:4px; }
 .pending-failed:first-child { padding-top:0; border-top:0; }
 .action-toast svg { flex:0 0 auto; }
+
+/* Raccourcis de l'accueil : rangée collée en haut, sur le fond de la page, défilable à l'horizontale. */
+.home-shortcuts { position:sticky; top:0; z-index:8; margin-top:18px; background:var(--cream); box-shadow:0 0 0 100vmax var(--cream); clip-path:inset(0 -100vmax); }
+.home-shortcuts ul { display:flex; gap:8px; margin:0; padding:10px 0; overflow-x:auto; list-style:none; scrollbar-width:none; }
+.home-shortcuts ul::-webkit-scrollbar { display:none; }
+.home-shortcuts li { flex:0 0 auto; }
+.home-shortcuts a { display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 16px; border:1px solid var(--border); border-radius:22px; color:var(--ink); background:var(--surface); font-size:14px; font-weight:650; text-decoration:none; white-space:nowrap; }
+.home-shortcuts a[aria-current] { border-color:var(--accent); background:var(--tint); }
+.home-shortcuts a:focus-visible { outline:3px solid var(--lavender); outline-offset:2px; }
+.shortcut-count { min-width:22px; height:22px; display:grid; place-items:center; padding:0 6px; border-radius:11px; color:var(--surface); background:var(--accent); font-size:12px; }
+/* Une section atteinte par un raccourci place son titre juste sous la rangée (≈ 80 px du haut),
+   selon la marge haute propre à chaque section. */
+.home-anchor { scroll-margin-top:46px; }
+.public-section.home-anchor, .modes-section.home-anchor { scroll-margin-top:0; }
+@media (max-width:640px) {
+  .games-section.home-anchor { scroll-margin-top:54px; }
+  .public-section.home-anchor, .modes-section.home-anchor { scroll-margin-top:20px; }
+}

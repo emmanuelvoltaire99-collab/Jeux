@@ -67,7 +67,7 @@ async function load(userId: string) {
 }
 
 async function send(action: PendingAction) {
-  const supabase = getSupabaseClient()
+  const supabase = await getSupabaseClient()
   const { error } = action.kind === 'answer'
     ? await supabase.rpc('submit_answer', { p_round_id: action.roundId, p_answer_text: action.args.answerText ?? null, p_answer_data: action.args.answerData ?? {} })
     : await supabase.rpc('submit_vote', { p_round_id: action.roundId, p_target_member_id: action.args.targetMemberId ?? '' })
